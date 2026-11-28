@@ -107,6 +107,7 @@ CREATE TABLE "card" (
   "name" varchar(100) UNIQUE NOT NULL,
   "description" text,
   "image_url" varchar(255),
+  "image_alt" varchar(255),
   "faction_id" int NOT NULL,
   "rarity_id" int NOT NULL,
   "attack" smallint NOT NULL CHECK (attack >= 1),

@@ -28,6 +28,10 @@ public class Card {
 	@Column(name = "image_url")
 	private String imageUrl;
 
+	/** Alternative text of the image. */
+	@Column(name = "image_alt")
+	private String imageAlt;
+
 	@ManyToOne(fetch = FetchType.LAZY, optional = false)
 	@JoinColumn(name = "faction_id", nullable = false)
 	private Faction faction;
