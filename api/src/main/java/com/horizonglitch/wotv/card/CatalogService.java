@@ -33,6 +33,7 @@ public class CatalogService {
 	private final RarityRepository rarities;
 	private final FactionAdvantageRepository advantages;
 	private final AppProperties.Decks deckRules;
+	private final AppProperties.Economy economy;
 
 	public CatalogService(CardRepository cards, FactionRepository factions, RarityRepository rarities,
 			FactionAdvantageRepository advantages, AppProperties properties) {
@@ -41,6 +42,7 @@ public class CatalogService {
 		this.rarities = rarities;
 		this.advantages = advantages;
 		this.deckRules = properties.decks();
+		this.economy = properties.economy();
 	}
 
 	/** Active cards only, filtered by faction, rarity and part of the name. */
@@ -76,7 +78,21 @@ public class CatalogService {
 				rarities.findAll(Sort.by("sortOrder")).stream().map(CatalogResponses.RarityView::of).toList(),
 				advantages.findAll().stream().map(CatalogResponses.AdvantageView::of).toList(),
 				new CatalogResponses.DeckRulesView(deckRules.size(), deckRules.maxPerElementalFaction(),
-						deckRules.maxSaved()));
+									deckRules.maxSaved()),
+			new CatalogResponses.EconomyView(
+				economy.dailyBonus(),
+				economy.dailyBonus() * economy.registrationBonusMultiplier(),
+				economy.dailyBonus() * economy.comebackBonusMultiplier(),
+				economy.dailyBonus() * economy.emailBonusMultiplier(),
+				economy.dailyBonus() * economy.inviteBonusMultiplier(),
+				economy.dailyBonus() * economy.orbitRewardMultiplier(),
+				economy.dailyBonus() * economy.seasonRewardOrbit1Multiplier(),
+				economy.dailyBonus() * economy.seasonRewardOrbit2Multiplier(),
+				economy.dailyBonus() * economy.seasonRewardOrbit3Multiplier(),
+				economy.dailyBonus() * economy.seasonRewardOrbit4Multiplier(),
+				economy.comebackAbsenceDays(),
+				economy.comebackIntervalDays(),
+				economy.inviteRequiredOpponents()));
 	}
 
 	/** Cards by id, active or not: copies already owned of an inactive card can still be played (CARD-10). */

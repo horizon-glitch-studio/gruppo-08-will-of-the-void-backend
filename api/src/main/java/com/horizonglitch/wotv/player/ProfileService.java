@@ -158,7 +158,8 @@ public class ProfileService {
 						"The player does not exist."));
 		return new ProfileResponses.Public(player.getId(), player.getUsername(), avatarKey(player),
 				player.getTrophies(), Orbit.fromTrophies(player.getTrophies()), battleStats.statsOf(player.getId()),
-				player.getCreatedAt());
+							player.getCreatedAt(),
+			battleService.countPendingReceived(player.getId()));
 	}
 
 	private ProfileResponses.Me toMe(Player player) {
@@ -178,7 +179,8 @@ public class ProfileService {
 				player.getInviteCode(),
 				player.getInvitedBy() != null ? player.getInvitedBy().getUsername() : null,
 				battleStats.statsOf(player.getId()),
-				player.getCreatedAt());
+							player.getCreatedAt(),
+			battleService.countPendingReceived(player.getId()));
 	}
 
 	/** {@code null} when the player is not protected, including a shield that has already ended. */

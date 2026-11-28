@@ -57,7 +57,7 @@ public class ShardService {
 	public void grantInviteBonusIfEligible(Player invitedPlayer) {
 		Player inviter = invitedPlayer.getInvitedBy();
 		if (inviter == null || invitedPlayer.getEmailVerifiedAt() == null
-				|| battleStats.distinctPlayedOpponents(invitedPlayer.getId()) < 10
+				|| battleStats.distinctPlayedOpponents(invitedPlayer.getId()) < economy.inviteRequiredOpponents()
 				|| transactions.existsByInvitedPlayer_Id(invitedPlayer.getId())) {
 			return;
 		}

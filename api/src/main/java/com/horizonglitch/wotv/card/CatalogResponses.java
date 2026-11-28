@@ -49,7 +49,24 @@ public final class CatalogResponses {
 	public record DeckRulesView(int deckSize, int maxPerElementalFaction, int maxSavedDecks) {
 	}
 
+	/** Shard bonus amounts and configurable conditions, already computed from app.economy.*. */
+	public record EconomyView(
+		int daily,
+		int registration,
+		int comeback,
+		int email,
+		int invite,
+		int orbit,
+		int seasonOrbit1,
+		int seasonOrbit2,
+		int seasonOrbit3,
+		int seasonOrbit4,
+		int comebackAbsenceDays,
+		int comebackIntervalDays,
+		int inviteRequiredOpponents){
+	}
+
 	public record GameData(List<FactionView> factions, List<RarityView> rarities, List<AdvantageView> advantages,
-			DeckRulesView deckRules) {
+			DeckRulesView deckRules, EconomyView economy) {
 	}
 }
