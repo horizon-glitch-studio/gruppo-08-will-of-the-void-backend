@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.hamcrest.Matchers.nullValue;
 
 import com.jayway.jsonpath.JsonPath;
 import java.util.UUID;
@@ -64,6 +65,7 @@ class ProfileIntegrationTest {
 				.andExpect(jsonPath("$.league").value("ORBIT_3"))
 				.andExpect(jsonPath("$.defenseDeckId").doesNotExist())
 				.andExpect(jsonPath("$.timezone").value("Europe/Rome"))
+				.andExpect(jsonPath("$.timezoneChangeAvailableAt").value(nullValue()))
 				.andExpect(jsonPath("$.inviteCode").isNotEmpty())
 				.andExpect(jsonPath("$.stats.matchesPlayed").value(0))
 				.andExpect(jsonPath("$.stats.winRate").value(0.0))
@@ -77,14 +79,21 @@ class ProfileIntegrationTest {
 	void changesTheTimeZoneAtMostOnceEvery30Days() throws Exception {
 		Session s = newPlayer();
 		patchMe(s, "{\"timezone\":\"Europe/London\"}").andExpect(status().isOk())
-				.andExpect(jsonPath("$.timezone").value("Europe/London"));
+				.andExpect(jsonPath("$.timezone").value("Europe/London"))
+				.andExpect(jsonPath("$.timezoneChangeAvailableAt").isNotEmpty());
 		patchMe(s, "{\"timezone\":\"Europe/Paris\"}").andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value("TIMEZONE_CHANGE_TOO_SOON"));
 		patchMe(s, "{\"timezone\":\"Europe/London\"}").andExpect(status().isOk());
 
 		jdbc.update("update player set timezone_changed_at = now() - interval '31 days' where username = ?", s.username);
 		patchMe(s, "{\"timezone\":\"Europe/Paris\"}").andExpect(status().isOk())
-				.andExpect(jsonPath("$.timezone").value("Europe/Paris"));
+				.andExpect(jsonPath("$.timezone").value("Europe/Paris"))
+				.andExpect(jsonPath("$.timezoneChangeAvailableAt").isNotEmpty());
+
+		jdbc.update("update player set timezone_changed_at = now() - interval '31 days' where username = ?", s.username);
+		patchMe(s, "{\"timezone\":\"UTC\"}").andExpect(status().isOk())
+				.andExpect(jsonPath("$.timezone").value("Etc/UTC"))
+				.andExpect(jsonPath("$.timezoneChangeAvailableAt").isNotEmpty());
 
 		patchMe(s, "{\"timezone\":\"+01:00\"}").andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.fieldErrors[0].code").value("TIMEZONE_INVALID"));
@@ -106,6 +115,18 @@ class ProfileIntegrationTest {
 		jdbc.update("update avatar set is_active = false where name = ?", key);
 		authed(get("/api/v1/users/me"), s).andExpect(jsonPath("$.avatar").value(key));
 		patchMe(s, "{\"avatar\":\"" + key + "\"}").andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void listsSeededAvatarsAndServesTheirImagesWithoutAuthentication() throws Exception {
+		String body = mvc.perform(get("/api/v1/avatars"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.length()").value(12))
+				.andExpect(jsonPath("$[6].key").value("avatar_07"))
+				.andExpect(jsonPath("$[6].imageUrl").value("/avatars/avatar_07.svg"))
+				.andReturn().getResponse().getContentAsString();
+		assertThat(JsonPath.<String>read(body, "$[6].imageUrl")).isEqualTo("/avatars/avatar_07.svg");
+		mvc.perform(get("/avatars/avatar_07.svg")).andExpect(status().isOk());
 	}
 
 	@Test
@@ -154,12 +175,22 @@ class ProfileIntegrationTest {
 				.andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"));
 		changePassword(s, PASSWORD, "short").andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.fieldErrors[0].code").value("PASSWORD_TOO_SHORT"));
-		changePassword(s, PASSWORD, "NewPassword456!").andExpect(status().isNoContent());
+		String tokens = changePassword(s, PASSWORD, "NewPassword456!").andExpect(status().isOk())
+				.andExpect(jsonPath("$.tokenType").value("Bearer"))
+				.andExpect(jsonPath("$.accessToken").isNotEmpty())
+				.andExpect(jsonPath("$.refreshToken").isNotEmpty())
+				.andReturn().getResponse().getContentAsString();
+		String newAccessToken = JsonPath.read(tokens, "$.accessToken");
+		String newRefreshToken = JsonPath.read(tokens, "$.refreshToken");
 
 		login(s.username, PASSWORD).andExpect(status().isUnauthorized());
 		login(s.username, "NewPassword456!").andExpect(status().isOk());
 		mvc.perform(post("/api/v1/auth/refresh").contentType(MediaType.APPLICATION_JSON)
 				.content("{\"refreshToken\":\"" + s.refreshToken + "\"}")).andExpect(status().isUnauthorized());
+		mvc.perform(post("/api/v1/auth/refresh").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"refreshToken\":\"" + newRefreshToken + "\"}")).andExpect(status().isOk());
+		mvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer " + newAccessToken))
+				.andExpect(status().isOk());
 	}
 
 	@Test

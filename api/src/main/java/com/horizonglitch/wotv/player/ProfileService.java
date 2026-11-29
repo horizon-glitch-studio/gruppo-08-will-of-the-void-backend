@@ -2,6 +2,7 @@ package com.horizonglitch.wotv.player;
 
 import com.horizonglitch.wotv.auth.TokenService;
 import com.horizonglitch.wotv.auth.TokenType;
+import com.horizonglitch.wotv.auth.AuthResponses;
 import com.horizonglitch.wotv.battle.BattleService;
 import com.horizonglitch.wotv.battle.BattleStatsService;
 import com.horizonglitch.wotv.common.ApiError;
@@ -73,7 +74,8 @@ public class ProfileService {
 				errors.add(new ApiError.FieldErrorItem("avatar", "AVATAR_INVALID"));
 			}
 		}
-		boolean changeTimezone = request.timezone() != null && !request.timezone().equals(player.getTimezone());
+		String requestedTimezone = TimezoneRules.normalize(request.timezone());
+		boolean changeTimezone = requestedTimezone != null && !requestedTimezone.equals(player.getTimezone());
 		if (changeTimezone && !TimezoneRules.isIana(request.timezone())) {
 			errors.add(new ApiError.FieldErrorItem("timezone", "TIMEZONE_INVALID"));
 		}
@@ -89,7 +91,7 @@ public class ProfileService {
 				throw new ApiException(HttpStatus.CONFLICT, "TIMEZONE_CHANGE_TOO_SOON",
 						"The time zone can be changed again after " + last.plus(interval) + ".");
 			}
-			player.setTimezone(request.timezone());
+			player.setTimezone(requestedTimezone);
 			player.setTimezoneChangedAt(now);
 		}
 		if (avatar != null) {
@@ -118,9 +120,9 @@ public class ProfileService {
 		return ProfileResponses.Settings.of(current);
 	}
 
-	/** Sets the new password and invalidates every refresh token: the other devices must log in again. */
+	/** Sets the password, replaces every refresh token and returns a fresh session token pair. */
 	@Transactional
-	public void changePassword(long playerId, ProfileRequests.ChangePassword request) {
+	public AuthResponses.Tokens changePassword(long playerId, ProfileRequests.ChangePassword request) {
 		if (PasswordRules.tooLong(request.newPassword())) {
 			throw ApiException.validation(List.of(new ApiError.FieldErrorItem("newPassword", "PASSWORD_TOO_LONG")));
 		}
@@ -128,6 +130,9 @@ public class ProfileService {
 		checkPassword(player, request.currentPassword());
 		player.setPasswordHash(passwordEncoder.encode(request.newPassword()));
 		tokenService.revokeAll(player, TokenType.REFRESH);
+		TokenService.IssuedTokens tokens = tokenService.issue(player);
+		return new AuthResponses.Tokens("Bearer", tokens.accessToken(), tokens.accessTokenExpiresIn(),
+				tokens.refreshToken(), tokens.refreshTokenExpiresIn());
 	}
 
 	/**
@@ -176,11 +181,22 @@ public class ProfileService {
 				player.getDefenseDeck() != null ? player.getDefenseDeck().getId() : null,
 				activeShield(player),
 				player.getTimezone(),
+				timezoneChangeAvailableAt(player),
 				player.getInviteCode(),
 				player.getInvitedBy() != null ? player.getInvitedBy().getUsername() : null,
 				battleStats.statsOf(player.getId()),
 							player.getCreatedAt(),
 			battleService.countPendingReceived(player.getId()));
+	}
+
+	/** {@code null} when the player can change the time zone now. */
+	private Instant timezoneChangeAvailableAt(Player player) {
+		Instant changedAt = player.getTimezoneChangedAt();
+		if (changedAt == null) {
+			return null;
+		}
+		Instant availableAt = changedAt.plus(Duration.ofDays(properties.economy().timezoneChangeDays()));
+		return availableAt.isAfter(clock.instant()) ? availableAt : null;
 	}
 
 	/** {@code null} when the player is not protected, including a shield that has already ended. */

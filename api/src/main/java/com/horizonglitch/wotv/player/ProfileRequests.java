@@ -9,7 +9,7 @@ public final class ProfileRequests {
 	private ProfileRequests() {
 	}
 
-	/** {@code avatar} is the key of a preset avatar, such as {@code avatar_07}. */
+	/** {@code avatar} is a key returned by {@code GET /api/v1/avatars}, such as {@code avatar_07}. */
 	public record UpdateProfile(String avatar, String timezone) {
 	}
 

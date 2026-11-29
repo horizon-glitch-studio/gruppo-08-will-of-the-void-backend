@@ -101,7 +101,7 @@ Request:
 | `username` | yes | 3 to 20 characters, letters, numbers, and `_` only. Reserved words (`me`, `admin`, ...) are not allowed. |
 | `email` | yes | Valid email format, up to 255 characters |
 | `password` | yes | 8 to 72 characters. |
-| `timezone` | yes | IANA time zone read from the browser (e.g. `Europe/Rome`), validated by the backend. Used for the daily bonus |
+| `timezone` | yes | IANA time zone read from the browser (e.g. `Europe/Rome`), validated by the backend. `UTC` is accepted and stored as `Etc/UTC`; fixed offsets are rejected. Used for the daily bonus |
 | `inviteCode` | no | Invite code belonging to another player |
 
 **201 Created** response:
@@ -297,6 +297,7 @@ Request:
   "defenseDeckId": 12,
   "protectedUntil": null,
   "timezone": "Europe/Rome",
+  "timezoneChangeAvailableAt": null,
   "inviteCode": "VOID-4F7K",
   "invitedBy": null,
   "stats": {
@@ -320,6 +321,7 @@ Field notes:
   - `ORBIT_4` — Zenith Orbit / Orbita dello Zenit — 1000+ trophies.
 - `defenseDeckId`: `null` if the player has no defensive deck. The frontend must also check whether the deck is valid (see the deck contract).
 - `protectedUntil`: `null` if the player is not protected.
+- `timezoneChangeAvailableAt`: the ISO 8601 instant when another time-zone change is allowed; `null` if the player can change it now.
 - `stats`: derived from the `battle` table (only matches with status `PLAYED`). `winRate` = `wins / matchesPlayed * 100`, rounded to one decimal place, or `0` if the player has not played. Draws count as matches played, not wins.
 - `invitedBy`: username of the player who invited this player, or `null`.
 
@@ -343,6 +345,14 @@ Request (all fields are optional; send only the fields to change):
 **200 OK** response: same object as `GET /users/me`.
 Errors: 400 `VALIDATION_FAILED` (`AVATAR_INVALID` for an unknown or inactive avatar, `TIMEZONE_INVALID`), 401 `TOKEN_INVALID`, 409 `TIMEZONE_CHANGE_TOO_SOON` (time zone changed less than 30 days ago). Sending the current time zone again changes nothing and does not count as a change.
 Username and email **cannot** be changed in v1.
+
+### 2.2.1 Available avatars
+
+- **URL:** `/avatars`
+- **Method:** `GET`
+- **Authentication:** none
+
+Returns active preset avatars ordered by `sort_order`. Each item has a `key` accepted by `PATCH /users/me` and a relative `imageUrl` served by the backend, for example `{ "key": "avatar_07", "imageUrl": "/avatars/avatar_07.svg" }`.
 
 ### 2.3 Accessibility settings
 
@@ -379,7 +389,7 @@ Request:
 }
 ```
 
-**204 No Content** response. All of the player's refresh tokens are invalidated, so every device has to log in again; the access token in use stays valid until it expires.
+**200 OK** response: a token pair with `tokenType`, `accessToken`, `accessTokenExpiresIn`, `refreshToken`, and `refreshTokenExpiresIn`, matching `/auth/refresh`. All existing refresh tokens are invalidated; the returned pair starts the replacement session, while other devices must log in again.
 Errors: 400 `VALIDATION_FAILED`, 401 `INVALID_CREDENTIALS` (incorrect current password).
 
 ### 2.5 Delete account
