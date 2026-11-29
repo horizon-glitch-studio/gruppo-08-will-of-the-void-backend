@@ -1,4 +1,4 @@
-# --- Maven / Compilazione (FONDAMENTALE) ---
+# --- Maven / Compilation ---
 target/
 !.mvn/wrapper/maven-wrapper.jar
 
@@ -28,3 +28,10 @@ Thumbs.db
 .clinerules/
 AGENTS.md
 CLAUDE.md
+
+# Temporary edit scripts (never commit)
+apply_edits*.ps1
+apply_edits*.sh
+*.edit.tmp
+*.temp
+*.bak
