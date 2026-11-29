@@ -1,0 +1,14 @@
+services:
+  k6:
+    build:
+      context: ./k6
+      dockerfile: Dockerfile
+    image: wotv-k6:latest
+    container_name: wotv_k6
+    environment:
+      # URL del backend. Modifica in base a come esegui il backend:
+      # - Backend su localhost dell'host (Docker Desktop Windows):
+      #   http://host.docker.internal:8080
+      # - Backend nello stesso network Docker Compose (vedi README):
+      #   http://backend:8080
+      - BASE_URL=http://host.docker.internal:8080
