@@ -101,6 +101,18 @@ class AuthIntegrationTest {
 	}
 
 	@Test
+	void acceptsUtcTimezoneAliasAndStoresItsCanonicalRegionId() throws Exception {
+		String name = uniqueName();
+		mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
+				{"username":"%s","email":"%s@example.com","password":"%s","timezone":"UTC"}
+				""".formatted(name, name, PASSWORD)))
+				.andExpect(status().isCreated());
+
+		assertThat(jdbc.queryForObject("select timezone from player where username = ?", String.class, name))
+				.isEqualTo("Etc/UTC");
+	}
+
+	@Test
 	void refusesAnUnknownInviteCodeAndLinksAKnownOne() throws Exception {
 		String inviter = uniqueName();
 		register(inviter, inviter + "@example.com").andExpect(status().isCreated());

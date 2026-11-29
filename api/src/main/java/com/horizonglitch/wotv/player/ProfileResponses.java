@@ -24,6 +24,7 @@ public final class ProfileResponses {
 			Long defenseDeckId,
 			Instant protectedUntil,
 			String timezone,
+			Instant timezoneChangeAvailableAt,
 			String inviteCode,
 			String invitedBy,
 			BattleStats stats,

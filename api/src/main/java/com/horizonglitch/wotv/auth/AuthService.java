@@ -95,7 +95,7 @@ public class AuthService {
 		}
 
 		Player player = playerService.create(request.username(), request.email().trim(),
-				passwordEncoder.encode(request.password()), request.timezone(), inviter);
+				passwordEncoder.encode(request.password()), TimezoneRules.normalize(request.timezone()), inviter);
 		packGuaranteeService.createFor(player);
 		shardService.grantRegistrationBonus(player);
 
