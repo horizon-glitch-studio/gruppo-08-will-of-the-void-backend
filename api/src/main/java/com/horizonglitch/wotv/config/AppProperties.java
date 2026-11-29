@@ -76,6 +76,7 @@ public record AppProperties(String frontendUrl, Cors cors, Jwt jwt, Tokens token
 			int seasonRewardOrbit1Multiplier,
 			int seasonRewardOrbit2Multiplier,
 			int seasonRewardOrbit3Multiplier,
-			int seasonRewardOrbit4Multiplier) {
+				int seasonRewardOrbit4Multiplier,
+	int inviteRequiredOpponents) {
 	}
 }

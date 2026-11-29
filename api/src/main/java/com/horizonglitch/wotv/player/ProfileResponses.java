@@ -27,7 +27,8 @@ public final class ProfileResponses {
 			String inviteCode,
 			String invitedBy,
 			BattleStats stats,
-			Instant createdAt) {
+					Instant createdAt,
+		long pendingChallengesReceived) {
 	}
 
 	/** Never exposes email, Shards, role, decks, time zone or invite code. */
@@ -38,7 +39,8 @@ public final class ProfileResponses {
 			int trophies,
 			Orbit league,
 			BattleStats stats,
-			Instant createdAt) {
+					Instant createdAt,
+		long pendingChallengesReceived) {
 	}
 
 	public record Settings(boolean reduceMotion, boolean reduceTransparency, boolean showTextLabels) {

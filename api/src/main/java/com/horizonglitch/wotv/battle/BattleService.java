@@ -362,7 +362,12 @@ public class BattleService {
 		return PageResponse.of(battles.findAll(spec, Paging.of(page, size, newestFirst)), this::view);
 	}
 
-	public BattleResponses.BattleView view(Battle battle) {
+		/** Counts PENDING challenges received by the player (they are the opponent). */
+	public long countPendingReceived(long playerId) {
+		return battles.countPendingReceived(playerId);
+	}
+
+public BattleResponses.BattleView view(Battle battle) {
 		return new BattleResponses.BattleView(battle.getId(), battle.getMode(), battle.getStatus(),
 				ref(battle.getChallenger()), ref(battle.getOpponent()), battle.getOutcome(),
 				battle.getChallengerEnergy(), battle.getOpponentEnergy(), battle.getChallengerTrophiesDelta(),
