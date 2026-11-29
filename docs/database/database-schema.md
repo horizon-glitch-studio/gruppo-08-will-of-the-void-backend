@@ -180,7 +180,7 @@ Seven columns of `player` are not relationships but support game rules: `protect
 
 **Avatars are files, the database keeps the reference.** The images (about ten) are static files of the backend, for example in `api/src/main/resources/static/avatars/`, served by Spring Boot. `avatar.image_url` stores only the relative path, such as `/avatars/03.webp`, so a change of domain does not break it, as for `card.image_url`. The frontend reads the active avatars, ordered by `sort_order`, from the API. An avatar is never deleted: `is_active = false` hides it from the choice, and players who already use it keep it. New avatars, for example for an event, are new rows added with a Flyway migration.
 
-**Card images are files too, in three widths.** The card images are copied from the `assets/cards/slot-1/webp` folder of the rules repository into `api/src/main/resources/static/cards/`, one folder per faction (`lava`, `electro`, `radio`, `ice`, `metal`, `matte`, `gem`, `noble-gas`), and served by Spring Boot without authentication. Every card has three files, 320, 640 and 848 pixels wide: `/cards/lava/basaltaur-320w.webp`, `-640w.webp` and `-848w.webp`. `card.image_url` stores the path without the width and the extension, such as `/cards/lava/basaltaur`, and the frontend builds the `srcset` from it, so the browser downloads the width the device needs. The lore images are not here: the frontend keeps them and generates their sizes at build time.
+**Card images are files too, in three widths.** The card images are copied from the `assets/cards/slot-1/webp` folder of the rules repository into `api/src/main/resources/static/cards/`, one folder per faction (`lava`, `electro`, `radio`, `ice`, `metal`, `matte`, `gem`, `noble-gas`), and served by Spring Boot without authentication. Every card has three files, 320, 640 and 848 pixels wide: `/cards/lava/basaltaur-320w.webp`, `-640w.webp` and `-848w.webp`. `card.image_url` stores the path without the width and the extension, such as `/cards/lava/basaltaur`, and the frontend builds the `srcset` from it, so the browser downloads the width the device needs. `card.image_alt` is the alternative text of the image, which the frontend uses as `alt`. The lore images are not here: the frontend keeps them and generates their sizes at build time.
 
 **Settings are synced with the account.** `player_settings` keeps the accessibility options as booleans, so they follow the player on every browser and device. Each column says what happens when it is true: `reduce_motion` reduces animations, `reduce_transparency` replaces transparent surfaces with solid ones, `show_text_labels` writes faction, rarity and advantages as text next to their colour or icon, for players who do not tell colours apart easily. It is a separate table so that changing a setting never conflicts with the optimistic locking (`version`) of the profile, and a new setting is just a new column.
 
@@ -313,6 +313,7 @@ erDiagram
         varchar(100) name UK
         text description
         varchar(255) image_url
+        varchar(255) image_alt
         int faction_id FK
         int rarity_id FK
         smallint attack

@@ -26,13 +26,14 @@ public final class CatalogResponses {
 		}
 	}
 
-	public record CardView(Long id, String name, String description, String imageUrl, FactionView faction,
-			RarityView rarity, int attack, int defense) {
+	/** {@code imageUrl} is the path without width and extension; {@code imageAlt} is the alternative text. */
+	public record CardView(Long id, String name, String description, String imageUrl, String imageAlt,
+			FactionView faction, RarityView rarity, int attack, int defense) {
 
 		public static CardView of(Card card) {
 			return new CardView(card.getId(), card.getName(), card.getDescription(), card.getImageUrl(),
-					FactionView.of(card.getFaction()), RarityView.of(card.getRarity()), card.getAttack(),
-					card.getDefense());
+					card.getImageAlt(), FactionView.of(card.getFaction()), RarityView.of(card.getRarity()),
+					card.getAttack(), card.getDefense());
 		}
 	}
 
