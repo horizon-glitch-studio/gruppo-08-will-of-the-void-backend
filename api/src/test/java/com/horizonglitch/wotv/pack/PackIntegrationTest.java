@@ -100,6 +100,24 @@ class PackIntegrationTest {
 	}
 
 	@Test
+	void refillsAnAdminBackToTheShardFloorAfterBuyingAPack() throws Exception {
+		Shop shop = newShop();
+		String token = newPlayer();
+		long playerId = playerId(token);
+		jdbc.update("update player set role = 'ADMIN', shard_balance = 300 where id = ?", playerId);
+
+		open(token, shop.standard).andExpect(status().isCreated())
+				.andExpect(jsonPath("$.shardBalance").value(300000));
+
+		assertThat(balance(playerId)).isEqualTo(300000);
+		assertThat(jdbc.queryForObject("""
+				select amount from shard_transaction
+				where player_id = ? and reason = 'ADMIN_REFILL'
+				order by id desc limit 1
+				""", Integer.class, playerId)).isEqualTo(300000);
+	}
+
+	@Test
 	void refusesAPackWithoutEnoughShardsAndChangesNothing() throws Exception {
 		Shop shop = newShop();
 		String token = newPlayer();

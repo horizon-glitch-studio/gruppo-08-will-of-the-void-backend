@@ -12,6 +12,7 @@ Prefix: `/api/v1`. Based on `pack_type`, `pack_slot`, `pack_slot_rarity`, `event
 | GET | `/users/me/pack-openings` | yes | paginated opening history |
 | GET | `/users/me/pack-openings/{openingId}` | yes | details of cards received |
 | GET | `/users/me/shard-transactions` | yes | paginated transaction history |
+| POST | `/backoffice/players/{username}/shards` | ADMIN | credits Shards and records an `ADMIN_GRANT` transaction |
 
 Each pack exposes the odds of every slot and its guarantees.
 
@@ -32,7 +33,9 @@ Example opening:
 
 `POST .../open` does not accept cards or rarities from the client: the server checks availability (the standard pack is always on sale, an event pack only during its event, one event at a time), deducts Shards, and draws cards within a transaction. If a Wanderer still on board is drawn again, its stay is extended by 7 days; if it has already left, it comes back with a new full period.
 
-Shard transaction types: `INVITE_BONUS`, `REGISTRATION_BONUS`, `DAILY_BONUS`, `COMEBACK_BONUS`, `EMAIL_BONUS`, `SEASON_REWARD`, `ORBIT_REWARD`, `PACK_PURCHASE`. The balance must also be returned in the profile and updated atomically; the client never sends a balance to be saved.
+Shard transaction types: `INVITE_BONUS`, `REGISTRATION_BONUS`, `DAILY_BONUS`, `COMEBACK_BONUS`, `EMAIL_BONUS`, `SEASON_REWARD`, `ORBIT_REWARD`, `ADMIN_GRANT`, `ADMIN_REFILL`, `PACK_PURCHASE`. ADMIN accounts are automatically topped up to a 300,000-Shard minimum on login and after pack purchases; each refill appears in history as `ADMIN_REFILL`. The balance must also be returned in the profile and updated atomically; the client never sends a balance to be saved.
+
+The backoffice grant accepts `{ "amount": 30000 }` with a positive integer amount. It returns the username, credited amount, and resulting balance. Only `ADMIN` can use this endpoint.
 
 There are no purchase limits. Opening and transaction histories are kept for the lifetime of the account.
 
