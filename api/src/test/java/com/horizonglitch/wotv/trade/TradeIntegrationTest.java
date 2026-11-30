@@ -1,4 +1,4 @@
-package com.horizonglitch.wotv.trade;
+﻿package com.horizonglitch.wotv.trade;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -304,3 +304,5 @@ class TradeIntegrationTest {
 		return mvc.perform(request.header("Authorization", "Bearer " + player.token));
 	}
 }
+
+

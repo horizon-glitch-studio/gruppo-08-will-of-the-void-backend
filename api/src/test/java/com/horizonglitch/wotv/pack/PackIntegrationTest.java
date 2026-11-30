@@ -1,4 +1,4 @@
-package com.horizonglitch.wotv.pack;
+﻿package com.horizonglitch.wotv.pack;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -296,3 +296,5 @@ class PackIntegrationTest {
 		return mvc.perform(request.header("Authorization", "Bearer " + token));
 	}
 }
+
+
