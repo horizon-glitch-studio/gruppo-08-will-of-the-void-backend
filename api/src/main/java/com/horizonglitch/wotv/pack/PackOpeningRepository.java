@@ -10,4 +10,6 @@ public interface PackOpeningRepository extends JpaRepository<PackOpening, Long> 
 	Page<PackOpening> findByPlayer_Id(Long playerId, Pageable pageable);
 
 	Optional<PackOpening> findByIdAndPlayer_Id(Long id, Long playerId);
+
+	long countByPackType_Id(Integer packTypeId);
 }

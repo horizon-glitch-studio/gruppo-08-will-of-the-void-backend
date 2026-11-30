@@ -160,7 +160,7 @@ The backoffice page can call it while the team types, and show the balance of th
   "status": "SCHEDULED",
   "eventCards": [ { "id": 61, "name": "Xenopendra" }, { "id": 66, "name": "Cetargos" } ],
   "slots": [
-    { "position": 5, "odds": [ { "rarity": "Soldier", "probability": 84.00 }, { "rarity": "Champion", "probability": 11.00 }, { "rarity": "Elect", "probability": 1.50 }, { "rarity": "Wanderer", "probability": 3.50 } ] }
+    { "position": 5, "odds": [ { "rarityId": 3, "rarityName": "Soldier", "probability": 84.00 }, { "rarityId": 4, "rarityName": "Champion", "probability": 11.00 }, { "rarityId": 5, "rarityName": "Elect", "probability": 1.50 }, { "rarityId": 6, "rarityName": "Wanderer", "probability": 3.50 } ] }
   ],
   "packsOpened": 0
 }
@@ -209,11 +209,13 @@ The backoffice page can call it while the team types, and show the balance of th
 | `EVENT_ALREADY_STARTED` | 409 | the change is not allowed after the start |
 | `EVENT_ENDED` | 409 | the event is over |
 
-`fieldErrors` codes: `FIELD_REQUIRED`, `CARD_NAME_TOO_LONG`, `CARD_DESCRIPTION_TOO_LONG`, `CARD_ATTACK_TOO_LOW`, `CARD_DEFENSE_TOO_LOW`, `CARD_POINTS_MISMATCH`, `CARD_FACTION_RARITY_MISMATCH`, `CARD_IMAGE_NOT_FOUND`, `CARD_IMAGE_FACTION_MISMATCH`, `CARD_IMAGE_ALT_TOO_LONG`, `FACTION_NOT_FOUND`, `RARITY_NOT_FOUND`, `EVENT_NAME_TOO_LONG`, `EVENT_START_IN_PAST`, `EVENT_WINDOW_INVALID`, `EVENT_CARDS_REQUIRED`, `EVENT_CARD_NOT_WANDERER`, `EVENT_CARD_INACTIVE`, `EVENT_CARD_DUPLICATED`.
+`fieldErrors` codes: `FIELD_REQUIRED`, `CARD_NOT_FOUND` (an `eventCardIds` item), `CARD_NAME_TOO_LONG`, `CARD_DESCRIPTION_TOO_LONG`, `CARD_ATTACK_TOO_LOW`, `CARD_DEFENSE_TOO_LOW`, `CARD_POINTS_MISMATCH`, `CARD_FACTION_RARITY_MISMATCH`, `CARD_IMAGE_NOT_FOUND`, `CARD_IMAGE_FACTION_MISMATCH`, `CARD_IMAGE_ALT_TOO_LONG`, `FACTION_NOT_FOUND`, `RARITY_NOT_FOUND`, `EVENT_NAME_TOO_LONG`, `EVENT_START_IN_PAST`, `EVENT_WINDOW_INVALID`, `EVENT_END_IN_PAST`, `EVENT_CARDS_REQUIRED`, `EVENT_CARD_NOT_WANDERER`, `EVENT_CARD_INACTIVE`, `EVENT_CARD_DUPLICATED`.
 
 ## Implemented behaviour
 
-Card routes are implemented; event pack routes are not yet.
+Every route of this contract is implemented.
+
+### Cards
 
 - **Order of the checks.** Field errors first (400 `VALIDATION_FAILED`, all of them together), then `CARD_FIELD_LOCKED`, then `CARD_NAME_TAKEN`, then `CARD_UNBALANCED` (409). Text fields are trimmed; an empty `description` is saved as `null`.
 - **List.** `GET /backoffice/cards` takes `active=true|false` to show only active or inactive cards. `attack`, `defense` and `atkShare` sort from the highest; ties are broken by id. Another `sort` is 400 `VALIDATION_FAILED` with `SORT_INVALID`.
@@ -221,6 +223,15 @@ Card routes are implemented; event pack routes are not yet.
 - **Balance.** `ATK_SHARE_MEAN_TOLERANCE` is 1 point (`app.cards.atk-share-mean-tolerance`) and the minimum is 5 active cards (`app.cards.balance-min-cards`). The balance response also has `checked`: `false` when the faction has too few active cards to be checked. Editing an inactive card does not check the balance, since it does not count; activating it does.
 - **`/validate`.** Conflicts are reported in `errors` like field errors: `CARD_FIELD_LOCKED` on `factionId` or `rarityId`, `CARD_NAME_TAKEN` on `name`, `CARD_UNBALANCED` on `attack`. `balanceAfter` is `null` when the faction or the rarity is unknown.
 - **Deactivating.** `LAST_CARD_OF_RARITY` is not checked for Wanderer cards, since event packs draw them from their own list (`EVENT_PACK`). Activating an active card, or deactivating an inactive one, is 204 and changes nothing.
+
+### Event packs
+
+- **Price and odds.** The price is the `shardCost` of the standard pack of V2 (`PACK_PRICE`, 300), so it never differs from it. The odds of the 5 slots are the "Event pack" column of PACK-05. The slot shape is the one of `GET /packs`: `odds` items have `rarityId`, `rarityName` and `probability`.
+- **Edit.** A field left out of the `PUT` body keeps its value, so `{"availableUntil": "<now>"}` alone stops an event on sale. Before the start the changed fields get the checks of a create; a new `availableFrom` must be in the future.
+- **Stopping an event on sale.** An `availableUntil` up to one minute in the past (such as "now" sent by the browser) is read as now; further in the past is 400 `EVENT_END_IN_PAST`. Only an extension is checked against the next event: shortening cannot create an overlap.
+- **Cancelled events.** A cancelled event cannot change: 409 `EVENT_ENDED`, as an event that is over. `DELETE` on a cancelled event is 204 and changes nothing. Cancelled events leave the shop (`GET /packs/{id}` is 404) but stay in this list.
+- **List.** Sorted by `availableFrom`, the latest first. `status` is one of `SCHEDULED`, `ON_SALE`, `ENDED`, `CANCELLED`; another value is 400 `VALIDATION_FAILED`.
+- **Not handled.** Two admins creating overlapping events at the same moment could both pass the check: the database has no constraint against overlapping windows.
 
 ## Open items
 
