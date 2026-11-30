@@ -19,4 +19,8 @@ public final class ShardResponses {
 					t.getSeason() != null ? t.getSeason().getId() : null, t.getOrbit(), t.getCreatedAt());
 		}
 	}
+
+	/** Result of an administrator crediting a player's Shard balance. */
+	public record AdminGrant(String username, int amount, int shardBalance) {
+	}
 }
