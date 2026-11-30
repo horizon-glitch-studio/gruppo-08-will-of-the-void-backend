@@ -203,12 +203,24 @@ The backoffice page can call it while the team types, and show the balance of th
 | `CARD_FIELD_LOCKED` | 409 | an edit changes faction or rarity |
 | `CARD_UNBALANCED` | 409 | the change makes the faction balance worse; `details` holds the balance after the change |
 | `CARD_IN_USE` | 409 | the card cannot be deactivated; `details.reasons` says why |
+| `FACTION_NOT_FOUND` | 404 | the faction of `GET /backoffice/factions/{factionId}/balance` does not exist |
 | `EVENT_PACK_NOT_FOUND` | 404 | the event pack does not exist, or it is the standard pack |
 | `EVENT_OVERLAP` | 409 | the window overlaps another event |
 | `EVENT_ALREADY_STARTED` | 409 | the change is not allowed after the start |
 | `EVENT_ENDED` | 409 | the event is over |
 
 `fieldErrors` codes: `FIELD_REQUIRED`, `CARD_NAME_TOO_LONG`, `CARD_DESCRIPTION_TOO_LONG`, `CARD_ATTACK_TOO_LOW`, `CARD_DEFENSE_TOO_LOW`, `CARD_POINTS_MISMATCH`, `CARD_FACTION_RARITY_MISMATCH`, `CARD_IMAGE_NOT_FOUND`, `CARD_IMAGE_FACTION_MISMATCH`, `CARD_IMAGE_ALT_TOO_LONG`, `FACTION_NOT_FOUND`, `RARITY_NOT_FOUND`, `EVENT_NAME_TOO_LONG`, `EVENT_START_IN_PAST`, `EVENT_WINDOW_INVALID`, `EVENT_CARDS_REQUIRED`, `EVENT_CARD_NOT_WANDERER`, `EVENT_CARD_INACTIVE`, `EVENT_CARD_DUPLICATED`.
+
+## Implemented behaviour
+
+Card routes are implemented; event pack routes are not yet.
+
+- **Order of the checks.** Field errors first (400 `VALIDATION_FAILED`, all of them together), then `CARD_FIELD_LOCKED`, then `CARD_NAME_TAKEN`, then `CARD_UNBALANCED` (409). Text fields are trimmed; an empty `description` is saved as `null`.
+- **List.** `GET /backoffice/cards` takes `active=true|false` to show only active or inactive cards. `attack`, `defense` and `atkShare` sort from the highest; ties are broken by id. Another `sort` is 400 `VALIDATION_FAILED` with `SORT_INVALID`.
+- **Images.** `imageUrl` must be `/cards/<folder>/<name>` (lower-case letters, digits and hyphens) and the three widths must be in `static/cards`. The folder of a faction is its name in lower case with spaces as hyphens (`noble-gas`).
+- **Balance.** `ATK_SHARE_MEAN_TOLERANCE` is 1 point (`app.cards.atk-share-mean-tolerance`) and the minimum is 5 active cards (`app.cards.balance-min-cards`). The balance response also has `checked`: `false` when the faction has too few active cards to be checked. Editing an inactive card does not check the balance, since it does not count; activating it does.
+- **`/validate`.** Conflicts are reported in `errors` like field errors: `CARD_FIELD_LOCKED` on `factionId` or `rarityId`, `CARD_NAME_TAKEN` on `name`, `CARD_UNBALANCED` on `attack`. `balanceAfter` is `null` when the faction or the rarity is unknown.
+- **Deactivating.** `LAST_CARD_OF_RARITY` is not checked for Wanderer cards, since event packs draw them from their own list (`EVENT_PACK`). Activating an active card, or deactivating an inactive one, is 204 and changes nothing.
 
 ## Open items
 

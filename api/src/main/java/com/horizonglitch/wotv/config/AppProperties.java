@@ -7,7 +7,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 /** Settings under {@code app.*} in application.properties. */
 @ConfigurationProperties("app")
 public record AppProperties(String frontendUrl, Cors cors, Jwt jwt, Tokens tokens, Economy economy, Decks decks,
-		Packs packs, Trades trades, Battles battles, Matchmaking matchmaking, Seasons seasons) {
+		Packs packs, Trades trades, Battles battles, Matchmaking matchmaking, Seasons seasons, Cards cards) {
 
 	public record Cors(List<String> allowedOrigins) {
 	}
@@ -52,6 +52,14 @@ public record AppProperties(String frontendUrl, Cors cors, Jwt jwt, Tokens token
 	public record Matchmaking(int listSize, Duration refreshCooldown, Duration quickActive, List<Integer> trophyRanges,
 			int rankedAttacksPerOpponent, int quickAttacksPerOpponent, Duration attackWindow,
 			int shieldTriggerAttacks, Duration shieldWindow, Duration shieldDuration) {
+	}
+
+	/**
+	 * Card balance checked by the backoffice (rules/cards-and-rarities.md, CARD-06 and CARD-07): the average ATK
+	 * share may differ from the center by {@code atkShareMeanTolerance} points (ATK_SHARE_MEAN_TOLERANCE), and a
+	 * faction with fewer than {@code balanceMinCards} active cards is not checked.
+	 */
+	public record Cards(double atkShareMeanTolerance, int balanceMinCards) {
 	}
 
 	/** Season rollover parameters from rules/ranking.md. */
