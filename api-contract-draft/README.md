@@ -19,3 +19,4 @@ Draft derived from the functional context and the PostgreSQL schema in `docs/dat
 4. [Trades](04-trades.md)
 5. [Battles and matchmaking](05-battles-matchmaking.md)
 6. [Friendships, notifications, and presence](06-social-notifications.md)
+7. [Backoffice](07-backoffice.md)
