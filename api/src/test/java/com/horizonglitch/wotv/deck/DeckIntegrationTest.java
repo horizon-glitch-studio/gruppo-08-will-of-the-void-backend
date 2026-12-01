@@ -1,4 +1,4 @@
-﻿package com.horizonglitch.wotv.deck;
+package com.horizonglitch.wotv.deck;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
