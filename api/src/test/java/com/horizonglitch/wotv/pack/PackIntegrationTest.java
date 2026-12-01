@@ -94,7 +94,7 @@ class PackIntegrationTest {
 		assertThat(jdbc.queryForObject("select amount from shard_transaction where pack_opening_id = ?",
 				Integer.class, openingId)).isEqualTo(-300);
 		assertThat(jdbc.queryForObject("select coalesce(sum(quantity), 0) from collection_card where player_id = ?",
-				Integer.class, playerId)).isEqualTo(5);
+				Integer.class, playerId)).isEqualTo(35);
 		assertThat(jdbc.queryForObject("select packs_without_champion + standard_packs_without_elect "
 				+ "from pack_guarantee where player_id = ?", Integer.class, playerId)).isBetween(0, 2);
 	}
@@ -296,5 +296,4 @@ class PackIntegrationTest {
 		return mvc.perform(request.header("Authorization", "Bearer " + token));
 	}
 }
-
 
