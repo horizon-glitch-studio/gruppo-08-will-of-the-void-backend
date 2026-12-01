@@ -7,6 +7,7 @@ Prefix: `/api/v1`. Based on `trade` and `trade_card`. A trade has a proposer and
 | Method | Route | Auth | Result |
 |---|---|---|---|
 | GET | `/trades` | yes | user's trades; proposed filters: `status`, `direction` (`incoming`/`outgoing`) |
+| GET | `/trades/recipient-cards?username={username}` | yes | paginated tradeable cards owned by the recipient; filters: `factionId`, `rarityId` |
 | POST | `/trades` | yes | proposes a trade, 201 |
 | GET | `/trades/{tradeId}` | yes | details if the user is one of the parties |
 | POST | `/trades/{tradeId}/accept` | yes | accepts as recipient, 200 |
@@ -49,5 +50,6 @@ The other party is notified when a trade is received and when it reaches a final
 - **`TRADE_NOT_PENDING`** puts the current status in `details.status`. A trade past its deadline is expired as soon as someone acts on it, even before the expiry job runs; a job also expires old proposals every minute.
 - **A pending trade past its deadline** does not block a new proposal between the same players: it is expired first.
 - **`GET /trades`** is paginated, newest first; `direction` other than `incoming` or `outgoing` is 400 `VALIDATION_FAILED` with `DIRECTION_INVALID`.
+- **`GET /trades/recipient-cards`** returns the active player's owned cards with a tradeable rarity as `{ card, quantity }`, sorted by card ID and paginated with the collection's `page`/`size` limits. It accepts the same `factionId` and `rarityId` filters as `/users/me/collection`; non-tradeable Wanderers are excluded. An unknown or deleted username returns 404 `PLAYER_NOT_FOUND`.
 - **Notifications**: `TRADE_RECEIVED` to the recipient; `TRADE_ACCEPTED`, `TRADE_REJECTED`, `TRADE_FAILED` to the proposer; `TRADE_CANCELLED` to the recipient; `TRADE_EXPIRED` to both. A player whose deck becomes invalid after the trade gets `DECK_INVALID`.
 - **Deleting an account** cancels its pending trades and notifies the other players.

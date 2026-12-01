@@ -1,5 +1,6 @@
 package com.horizonglitch.wotv.trade;
 
+import com.horizonglitch.wotv.collection.CollectionResponses;
 import com.horizonglitch.wotv.common.PageResponse;
 import com.horizonglitch.wotv.security.CurrentPlayer;
 import io.swagger.v3.oas.annotations.Operation;
@@ -30,6 +31,17 @@ public class TradeController {
 
 	public TradeController(TradeService trades) {
 		this.trades = trades;
+	}
+
+	@Operation(summary = "Tradeable cards owned by a player")
+	@GetMapping("/recipient-cards")
+	public PageResponse<CollectionResponses.TradeableItem> recipientCards(@AuthenticationPrincipal Jwt jwt,
+			@RequestParam String username,
+			@RequestParam(required = false) Integer factionId,
+			@RequestParam(required = false) Integer rarityId,
+			@RequestParam(required = false) Integer page,
+			@RequestParam(required = false) Integer size) {
+		return trades.recipientCards(CurrentPlayer.id(jwt), username, factionId, rarityId, page, size);
 	}
 
 	@Operation(summary = "The player's trades; direction is incoming or outgoing")

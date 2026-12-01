@@ -352,7 +352,7 @@ Username and email **cannot** be changed in v1.
 - **Method:** `GET`
 - **Authentication:** none
 
-Returns active preset avatars ordered by `sort_order`. Each item has a `key` accepted by `PATCH /users/me` and a relative `imageUrl` served by the backend, for example `{ "key": "avatar_07", "imageUrl": "/avatars/avatar_07.svg" }`.
+Returns active preset avatars ordered by `sort_order`. Each item has a `key` accepted by `PATCH /users/me` and a relative `imageUrl` base served by the backend, for example `{ "key": "avatar_07", "imageUrl": "/avatars/avatar-07" }`. The frontend appends a responsive width (96, 160, 240, 320 or 640) and `.webp`.
 
 ### 2.3 Accessibility settings
 
