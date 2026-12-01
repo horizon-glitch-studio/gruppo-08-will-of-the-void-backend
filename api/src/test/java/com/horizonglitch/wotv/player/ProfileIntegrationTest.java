@@ -119,14 +119,17 @@ class ProfileIntegrationTest {
 
 	@Test
 	void listsSeededAvatarsAndServesTheirImagesWithoutAuthentication() throws Exception {
-		String body = mvc.perform(get("/api/v1/avatars"))
+		mvc.perform(get("/api/v1/avatars"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.length()").value(12))
+				.andExpect(jsonPath("$.length()").value(14))
 				.andExpect(jsonPath("$[6].key").value("avatar_07"))
-				.andExpect(jsonPath("$[6].imageUrl").value("/avatars/avatar_07.svg"))
-				.andReturn().getResponse().getContentAsString();
-		assertThat(JsonPath.<String>read(body, "$[6].imageUrl")).isEqualTo("/avatars/avatar_07.svg");
-		mvc.perform(get("/avatars/avatar_07.svg")).andExpect(status().isOk());
+				.andExpect(jsonPath("$[6].imageUrl").value("/avatars/avatar-07"))
+				.andExpect(jsonPath("$[12].key").value("avatar_13"))
+				.andExpect(jsonPath("$[12].imageUrl").value("/avatars/avatar-13"))
+				.andExpect(jsonPath("$[13].key").value("avatar_14"))
+				.andExpect(jsonPath("$[13].imageUrl").value("/avatars/avatar-14"));
+		mvc.perform(get("/avatars/avatar-07-96w.webp")).andExpect(status().isOk());
+		mvc.perform(get("/avatars/avatar-14-640w.webp")).andExpect(status().isOk());
 	}
 
 	@Test

@@ -67,6 +67,52 @@ class TradeIntegrationTest {
 	}
 
 	@Test
+	void listsRecipientTradeableCardsWithCollectionFiltersAndPagination() throws Exception {
+		Cards c = newCards();
+		Player alice = newPlayer(c);
+		Player bob = newPlayer(c);
+		own(bob, c.soldier, 2);
+		int factionId = jdbc.queryForObject("select faction_id from card where id = ?", Integer.class, c.filler);
+		int wandererFactionId = jdbc.queryForObject("select faction_id from card where id = ?", Integer.class,
+				c.wanderer);
+		int soldierRarityId = jdbc.queryForObject("select rarity_id from card where id = ?", Integer.class,
+				c.soldier);
+
+		authed(get("/api/v1/trades/recipient-cards").param("username", bob.name)
+				.param("factionId", String.valueOf(factionId)).param("page", "0").param("size", "1"), alice)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.page").value(0))
+				.andExpect(jsonPath("$.size").value(1))
+				.andExpect(jsonPath("$.totalItems").value(3))
+				.andExpect(jsonPath("$.items[0].card.id").value((int) c.filler))
+				.andExpect(jsonPath("$.items[0].quantity").value(40));
+
+		authed(get("/api/v1/trades/recipient-cards").param("username", bob.name)
+				.param("factionId", String.valueOf(factionId)).param("page", "1").param("size", "1"), alice)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.totalItems").value(3))
+				.andExpect(jsonPath("$.items[0].card.id").value((int) c.captive))
+				.andExpect(jsonPath("$.items[0].quantity").value(3));
+
+		authed(get("/api/v1/trades/recipient-cards").param("username", bob.name)
+				.param("factionId", String.valueOf(factionId))
+				.param("rarityId", String.valueOf(soldierRarityId)), alice)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.totalItems").value(1))
+				.andExpect(jsonPath("$.items[0].card.id").value((int) c.soldier))
+				.andExpect(jsonPath("$.items[0].quantity").value(2));
+
+		authed(get("/api/v1/trades/recipient-cards").param("username", bob.name)
+				.param("factionId", String.valueOf(wandererFactionId)), alice)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.totalItems").value(0));
+
+		authed(get("/api/v1/trades/recipient-cards").param("username", "missing_" + bob.name), alice)
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.code").value("PLAYER_NOT_FOUND"));
+	}
+
+	@Test
 	void refusesInvalidProposals() throws Exception {
 		Cards c = newCards();
 		Player alice = newPlayer(c);

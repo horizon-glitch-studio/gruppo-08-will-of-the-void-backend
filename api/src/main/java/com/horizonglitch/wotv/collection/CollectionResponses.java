@@ -18,6 +18,14 @@ public final class CollectionResponses {
 		}
 	}
 
+	/** The card and quantity another player can request in a trade. */
+	public record TradeableItem(CatalogResponses.CardView card, int quantity) {
+
+		public static TradeableItem of(CollectionCard owned) {
+			return new TradeableItem(CatalogResponses.CardView.of(owned.getCard()), owned.getQuantity());
+		}
+	}
+
 	/** A stay of a Wanderer that has left: visible, not playable. */
 	public record ArchiveItem(Long id, CatalogResponses.CardView card, Instant arrivedAt, Instant departedAt) {
 

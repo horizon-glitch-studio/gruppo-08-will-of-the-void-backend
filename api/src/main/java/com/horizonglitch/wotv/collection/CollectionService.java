@@ -59,13 +59,7 @@ public class CollectionService {
 	@Transactional(readOnly = true)
 	public PageResponse<CollectionResponses.Item> list(long playerId, Integer factionId, Integer rarityId,
 			Boolean availableInDeck, Integer page, Integer size) {
-		Specification<CollectionCard> spec = (root, query, cb) -> cb.equal(root.get("player").get("id"), playerId);
-		if (factionId != null) {
-			spec = spec.and((root, query, cb) -> cb.equal(root.get("card").get("faction").get("id"), factionId));
-		}
-		if (rarityId != null) {
-			spec = spec.and((root, query, cb) -> cb.equal(root.get("card").get("rarity").get("id"), rarityId));
-		}
+		Specification<CollectionCard> spec = collectionFilter(playerId, factionId, rarityId);
 		if (Boolean.TRUE.equals(availableInDeck)) {
 			Instant now = clock.instant();
 			spec = spec.and((root, query, cb) -> cb.or(cb.isNull(root.get("expiresAt")),
@@ -73,6 +67,28 @@ public class CollectionService {
 		}
 		return PageResponse.of(collection.findAll(spec, Paging.of(page, size, Sort.by("card.id"))),
 				CollectionResponses.Item::of);
+	}
+
+	/** The other player's tradeable cards; unlike the private collection response, this omits ownership dates. */
+	@Transactional(readOnly = true)
+	public PageResponse<CollectionResponses.TradeableItem> listTradeable(long playerId, Integer factionId,
+			Integer rarityId, Integer page, Integer size) {
+		Specification<CollectionCard> spec = collectionFilter(playerId, factionId, rarityId)
+				.and((root, query, cb) -> cb.isTrue(root.get("card").get("rarity").get("tradeable")));
+		return PageResponse.of(collection.findAll(spec, Paging.of(page, size, Sort.by("card.id"))),
+				CollectionResponses.TradeableItem::of);
+	}
+
+	private static Specification<CollectionCard> collectionFilter(long playerId, Integer factionId,
+			Integer rarityId) {
+		Specification<CollectionCard> spec = (root, query, cb) -> cb.equal(root.get("player").get("id"), playerId);
+		if (factionId != null) {
+			spec = spec.and((root, query, cb) -> cb.equal(root.get("card").get("faction").get("id"), factionId));
+		}
+		if (rarityId != null) {
+			spec = spec.and((root, query, cb) -> cb.equal(root.get("card").get("rarity").get("id"), rarityId));
+		}
+		return spec;
 	}
 
 	@Transactional(readOnly = true)
