@@ -82,7 +82,9 @@ class CardImagesTest {
 			files = walk.filter(Files::isRegularFile).toList();
 		}
 		Map<String, Long> sizes = files.stream()
-				.collect(Collectors.toMap(p -> "/cards/" + CARDS.relativize(p), p -> p.toFile().length()));
+				.collect(Collectors.toMap(
+						p -> "/cards/" + CARDS.relativize(p).toString().replace('\\', '/'),
+						p -> p.toFile().length()));
 		for (Map.Entry<String, Long> file : sizes.entrySet()) {
 			int length = mvc.perform(get(file.getKey())).andExpect(status().isOk())
 					.andReturn().getResponse().getContentAsByteArray().length;
