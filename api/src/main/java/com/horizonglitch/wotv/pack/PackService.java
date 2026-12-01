@@ -19,9 +19,11 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.random.RandomGenerator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -117,23 +119,29 @@ public class PackService {
 		Map<Long, Integer> quantities = new LinkedHashMap<>();
 		result.cards().forEach(d -> quantities.merge(d.cardId(), 1, Integer::sum));
 		Map<Long, Card> cards = catalog.findAll(quantities.keySet());
+		Map<Card, Integer> drawnCards = new LinkedHashMap<>();
+		quantities.forEach((cardId, quantity) -> drawnCards.put(cards.get(cardId), quantity));
+		Map<Long, CollectionService.Added> additions = collection.addFromPack(player, drawnCards);
 		List<PackResponses.OpenedCard> opened = new ArrayList<>();
+		boolean departed = false;
 		for (Map.Entry<Long, Integer> entry : quantities.entrySet()) {
 			Card card = cards.get(entry.getKey());
+			int quantity = entry.getValue();
+			CollectionService.Added added = additions.get(entry.getKey());
+			if (added.departed()) {
+				notifications.notifyCard(player, NotificationType.WANDERER_DEPARTED, card);
+				departed = true;
+			}
 			PackOpeningCard drawn = new PackOpeningCard();
 			drawn.setPackOpening(opening);
 			drawn.setCard(card);
-			drawn.setQuantity(entry.getValue());
+			drawn.setQuantity(quantity);
 			opening.getCards().add(drawn);
-			CollectionService.Added added = collection.addFromPack(player, card, entry.getValue());
-			if (added.departed()) {
-				notifications.notifyCard(player, NotificationType.WANDERER_DEPARTED, card);
-				if (decks.recheckAll(player)) {
-					notifications.notify(player, NotificationType.DECK_INVALID);
-				}
-			}
-			opened.add(new PackResponses.OpenedCard(CatalogResponses.CardView.of(card), entry.getValue(),
+			opened.add(new PackResponses.OpenedCard(CatalogResponses.CardView.of(card), quantity,
 					added.expiresAt(), added.isNew()));
+		}
+		if (departed && decks.recheckAll(player)) {
+			notifications.notify(player, NotificationType.DECK_INVALID);
 		}
 		openings.flush();
 
@@ -173,17 +181,21 @@ public class PackService {
 		for (Rarity r : List.of(champion, elect, wanderer)) {
 			sortOrders.put(r.getId(), r.getSortOrder());
 		}
+		Set<Integer> candidateRarityIds = new HashSet<>(List.of(champion.getId(), elect.getId()));
 		List<PackDraw.SlotOdds> slots = pack.getSlots().stream().map(slot -> new PackDraw.SlotOdds(
 				slot.getId().getPosition(),
 				slot.getRarities().stream().map(r -> {
 					sortOrders.put(r.getRarity().getId(), r.getRarity().getSortOrder());
+					if (!r.getRarity().getId().equals(wanderer.getId())) {
+						candidateRarityIds.add(r.getRarity().getId());
+					}
 					return new PackDraw.RarityOdds(r.getRarity().getId(), r.getProbability());
 				}).toList())).toList();
 
 		List<Long> eventWanderers = event ? eventCards.findCardIds(pack.getId()) : List.of();
-		Map<Integer, List<Long>> cache = new HashMap<>();
+		Map<Integer, List<Long>> candidatesByRarity = catalog.activeCardIdsByRarity(candidateRarityIds);
 		PackDraw.Candidates candidates = rarityId -> rarityId == wanderer.getId() ? eventWanderers
-				: cache.computeIfAbsent(rarityId, catalog::activeCardIdsOfRarity);
+				: candidatesByRarity.getOrDefault(rarityId, List.of());
 
 		try {
 			return PackDraw.open(slots, event,

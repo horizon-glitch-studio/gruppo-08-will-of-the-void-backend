@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.BatchSize;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -24,5 +25,6 @@ public class PackSlot {
 	private PackType packType;
 
 	@OneToMany(mappedBy = "slot", cascade = CascadeType.ALL, orphanRemoval = true)
+	@BatchSize(size = 32)
 	private List<PackSlotRarity> rarities = new ArrayList<>();
 }
