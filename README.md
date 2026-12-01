@@ -3,7 +3,7 @@
 Backend for **Will of the Void**, a digital collectible card game developed as part of the Laboratorio Integrato (Group 08).
 
 Team: Mondir Badaoui, Gianluca Salzarulo, Simone Albanese\
-Stack: Java 25, Spring Boot 4.1.2, PostgreSQL 17.
+Stack: Java 25, Spring Boot 4.1.3, PostgreSQL 17.
 
 ## Documentation
 

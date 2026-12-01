@@ -114,18 +114,27 @@ public interface PlayerRepository extends JpaRepository<Player, Long> {
 			WHERE p.deleted_at IS NULL AND p.id <> :playerId AND d.status = 'VALID'
 			  AND (p.protected_until IS NULL OR p.protected_until <= :now)
 			  AND p.trophies BETWEEN :minTrophies AND :maxTrophies
+			  AND (SELECT count(*) FROM battle b
+			       WHERE b.challenger_id = :playerId AND b.opponent_id = p.id AND b.mode = 'RANKED'
+			         AND b.status = 'PLAYED' AND b.rematch_of_id IS NULL AND b.played_at > :attackSince)
+			      < :attackLimit
 			ORDER BY random() LIMIT :size
 			""", nativeQuery = true)
 	List<Candidate> findRankedCandidates(@Param("playerId") Long playerId, @Param("now") Instant now,
-			@Param("minTrophies") int minTrophies, @Param("maxTrophies") int maxTrophies, @Param("size") int size);
+			@Param("minTrophies") int minTrophies, @Param("maxTrophies") int maxTrophies,
+			@Param("attackSince") Instant attackSince, @Param("attackLimit") int attackLimit, @Param("size") int size);
 
 	/** Random Quick opponents (MODE-14): active since {@code activeSince}, with or without a defense deck. */
 	@Query(value = """
 			SELECT p.id AS id, p.trophies AS trophies
 			FROM player p
 			WHERE p.deleted_at IS NULL AND p.id <> :playerId AND p.last_active_at >= :activeSince
+			  AND (SELECT count(*) FROM battle b
+			       WHERE b.challenger_id = :playerId AND b.opponent_id = p.id AND b.mode = 'QUICK'
+			         AND b.status = 'PLAYED' AND b.rematch_of_id IS NULL AND b.played_at > :attackSince)
+			      < :attackLimit
 			ORDER BY random() LIMIT :size
 			""", nativeQuery = true)
 	List<Candidate> findQuickCandidates(@Param("playerId") Long playerId, @Param("activeSince") Instant activeSince,
-			@Param("size") int size);
+			@Param("attackSince") Instant attackSince, @Param("attackLimit") int attackLimit, @Param("size") int size);
 }

@@ -172,7 +172,8 @@ public class MatchmakingService {
 		long playerId = list.getId().getPlayerId();
 		List<PlayerRepository.Candidate> candidates = list.getId().getMode() == BattleMode.RANKED
 				? rankedCandidates(playerId, now)
-				: playerRows.findQuickCandidates(playerId, now.minus(rules.quickActive()), rules.listSize());
+				: playerRows.findQuickCandidates(playerId, now.minus(rules.quickActive()),
+						now.minus(rules.attackWindow()), rules.quickAttacksPerOpponent(), rules.listSize());
 		list.setGeneratedAt(now);
 		short position = 1;
 		for (PlayerRepository.Candidate candidate : candidates) {
@@ -195,7 +196,7 @@ public class MatchmakingService {
 			int min = Math.max(0, trophies - range);
 			int max = (int) Math.min(Integer.MAX_VALUE, (long) trophies + range);
 			List<PlayerRepository.Candidate> found = playerRows.findRankedCandidates(playerId, now, min, max,
-					rules.listSize());
+					now.minus(rules.attackWindow()), rules.rankedAttacksPerOpponent(), rules.listSize());
 			if (found.size() >= rules.listSize() || (min == 0 && max >= highest)) {
 				return found;
 			}
