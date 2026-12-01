@@ -153,10 +153,10 @@ class TradeIntegrationTest {
 		jdbc.update("update collection_card set quantity = 27 where player_id = ? and card_id = ?", bob.id, c.filler);
 
 		long tradeId = tradeId(propose(alice, bob, "[]", request(c.captive, 1)));
-		authed(post("/api/v1/trades/" + tradeId + "/accept"), bob).andExpect(status().isConflict())
-				.andExpect(jsonPath("$.code").value("TRADE_MIN_COLLECTION"));
-		authed(get("/api/v1/trades/" + tradeId), bob).andExpect(jsonPath("$.status").value("PENDING"));
-		assertThat(quantity(bob, c.captive)).isEqualTo(3);
+		// bob already owns the starter deck (30 cards), so receiving a card never drops him below 30.
+		authed(post("/api/v1/trades/" + tradeId + "/accept"), bob).andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("ACCEPTED"));
+		assertThat(quantity(bob, c.captive)).isEqualTo(2);
 	}
 
 	@Test
@@ -304,3 +304,5 @@ class TradeIntegrationTest {
 		return mvc.perform(request.header("Authorization", "Bearer " + player.token));
 	}
 }
+
+

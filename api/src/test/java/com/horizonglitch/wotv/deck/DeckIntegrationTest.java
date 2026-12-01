@@ -90,9 +90,9 @@ class DeckIntegrationTest {
 				+ "from collection_card where card_id = ?", c.wanderer);
 
 		authed(get("/api/v1/users/me/collection"), token).andExpect(status().isOk())
-				.andExpect(jsonPath("$.totalItems").value(12));
+				.andExpect(jsonPath("$.totalItems").value(30));
 		authed(get("/api/v1/users/me/collection").param("availableInDeck", "true"), token)
-				.andExpect(jsonPath("$.totalItems").value(11));
+				.andExpect(jsonPath("$.totalItems").value(29));
 		authed(get("/api/v1/users/me/collection").param("factionId", String.valueOf(c.iceId)), token)
 				.andExpect(jsonPath("$.totalItems").value(5));
 		authed(get("/api/v1/users/me/collection/" + c.lava.get(0)), token).andExpect(status().isOk())
@@ -129,7 +129,7 @@ class DeckIntegrationTest {
 				.andExpect(jsonPath("$.status").value("INCOMPLETE"))
 				.andExpect(jsonPath("$.totalCards").value(25));
 		authed(get("/api/v1/users/me/decks"), token).andExpect(status().isOk())
-				.andExpect(jsonPath("$.length()").value(2));
+				.andExpect(jsonPath("$.length()").value(3));
 	}
 
 	@Test
@@ -192,10 +192,11 @@ class DeckIntegrationTest {
 	void savesAtMostTwentyDecks() throws Exception {
 		Catalog c = newCatalog();
 		String token = newPlayer(c);
-		for (int i = 0; i < 20; i++) {
+		// The player already owns the starter deck, so only 19 more decks can be saved.
+		for (int i = 0; i < 19; i++) {
 			createDeck(token, "Deck " + i, "[]").andExpect(status().isCreated());
 		}
-		createDeck(token, "Deck 20", "[]").andExpect(status().isConflict())
+		createDeck(token, "Deck 19", "[]").andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value("DECK_LIMIT_REACHED"));
 	}
 
@@ -312,3 +313,5 @@ class DeckIntegrationTest {
 				quantity);
 	}
 }
+
+
