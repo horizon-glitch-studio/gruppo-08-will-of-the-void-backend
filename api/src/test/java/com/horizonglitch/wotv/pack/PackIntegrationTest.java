@@ -88,13 +88,13 @@ class PackIntegrationTest {
 				.andExpect(jsonPath("$.shardBalance").value(before - 300))
 				.andReturn().getResponse().getContentAsString();
 		List<Integer> quantities = JsonPath.read(body, "$.cards[*].quantity");
-		assertThat(quantities.stream().mapToInt(Integer::intValue).sum()).isEqualTo(5);
+		assertThat(quantities.stream().mapToInt(Integer::intValue).sum()).isEqualTo(35);
 
 		long openingId = ((Number) JsonPath.read(body, "$.id")).longValue();
 		assertThat(jdbc.queryForObject("select amount from shard_transaction where pack_opening_id = ?",
 				Integer.class, openingId)).isEqualTo(-300);
 		assertThat(jdbc.queryForObject("select coalesce(sum(quantity), 0) from collection_card where player_id = ?",
-				Integer.class, playerId)).isEqualTo(5);
+				Integer.class, playerId)).isEqualTo(35);
 		assertThat(jdbc.queryForObject("select packs_without_champion + standard_packs_without_elect "
 				+ "from pack_guarantee where player_id = ?", Integer.class, playerId)).isBetween(0, 2);
 	}
