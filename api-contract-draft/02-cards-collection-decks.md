@@ -55,11 +55,14 @@ Create/replace:
 ```json
 {
   "name": "Solar control",
-  "cards": [{ "cardId": 42, "quantity": 1 }, { "cardId": 51, "quantity": 3 }]
+  "cards": [{ "cardId": 42, "quantity": 1 }, { "cardId": 51, "quantity": 3 }],
+  "coverCardId": 42
 }
 ```
 
-Deck response: `id`, `name`, `status` (`INCOMPLETE`, `VALID`, `INVALID`), `cards` with card and quantity, `totalCards`, `isDefenseDeck`, `updatedAt`, `validationErrors`.
+`coverCardId` is optional and identifies a card in the submitted deck. It can be `null`; if the card is removed from the submitted composition, the cover is cleared.
+
+Deck response: `id`, `name`, `status` (`INCOMPLETE`, `VALID`, `INVALID`), `cards` with card and quantity, `coverCardId`, `totalCards`, `isDefenseDeck`, `updatedAt`, `validationErrors`.
 
 Constraints: a valid deck has 30 cards, with copy limits per card and per rarity and a maximum of 15 cards per faction; quantities cannot exceed the player's collection. Apply current limits after trades and Wanderer expiration as well.
 

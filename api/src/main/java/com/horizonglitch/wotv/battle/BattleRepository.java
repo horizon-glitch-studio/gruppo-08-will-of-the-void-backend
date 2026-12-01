@@ -31,6 +31,28 @@ public interface BattleRepository extends JpaRepository<Battle, Long>, JpaSpecif
 			""", nativeQuery = true)
 	long countDistinctPlayedOpponents(@Param("playerId") Long playerId);
 
+	/** ECO-10: distinct PLAYED opponents for multiple invitees, in every mode. */
+	@Query(value = """
+			SELECT player_id AS "playerId", count(DISTINCT opponent_id) AS "opponentCount"
+			FROM (
+				SELECT challenger_id AS player_id, opponent_id
+				FROM battle
+				WHERE status = 'PLAYED' AND challenger_id IN (:playerIds)
+				UNION ALL
+				SELECT opponent_id AS player_id, challenger_id AS opponent_id
+				FROM battle
+				WHERE status = 'PLAYED' AND opponent_id IN (:playerIds)
+			) played
+			GROUP BY player_id
+			""", nativeQuery = true)
+	List<InviteeOpponentCount> countDistinctPlayedOpponentsForPlayers(@Param("playerIds") List<Long> playerIds);
+
+	interface InviteeOpponentCount {
+		Long getPlayerId();
+
+		long getOpponentCount();
+	}
+
 	interface BattleCounts {
 		long getPlayed();
 

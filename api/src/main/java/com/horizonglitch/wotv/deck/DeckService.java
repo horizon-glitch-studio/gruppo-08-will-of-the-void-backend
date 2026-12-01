@@ -93,6 +93,7 @@ public class DeckService {
 		deck.setPlayer(player);
 		deck.setName(name);
 		fill(deck, playerId, request.cards());
+		setCoverCard(deck, request.coverCardId());
 		return view(saveChecked(deck), player);
 	}
 
@@ -109,6 +110,7 @@ public class DeckService {
 		deck.getCards().clear();
 		decks.flush();
 		fill(deck, playerId, request.cards());
+		setCoverCard(deck, request.coverCardId());
 		return view(saveChecked(deck), player);
 	}
 
@@ -237,6 +239,14 @@ public class DeckService {
 		deck.setStatus(check(deck, playerId).status());
 	}
 
+	private static void setCoverCard(Deck deck, Long coverCardId) {
+		deck.setCoverCard(coverCardId == null ? null : deck.getCards().stream()
+				.map(DeckCard::getCard)
+				.filter(card -> card.getId().equals(coverCardId))
+				.findFirst()
+				.orElse(null));
+	}
+
 	private Deck saveChecked(Deck deck) {
 		try {
 			return decks.saveAndFlush(deck);
@@ -290,11 +300,16 @@ public class DeckService {
 		if (deck.getStatus() != result.status()) {
 			deck.setStatus(result.status());
 		}
+		if (deck.getCoverCard() != null && deck.getCards().stream()
+				.noneMatch(deckCard -> deckCard.getCard().getId().equals(deck.getCoverCard().getId()))) {
+			deck.setCoverCard(null);
+		}
 		List<DeckResponses.DeckCardView> cards = deck.getCards().stream()
 				.sorted(Comparator.comparing(dc -> dc.getCard().getId()))
 				.map(dc -> new DeckResponses.DeckCardView(CatalogResponses.CardView.of(dc.getCard()), dc.getQuantity()))
 				.toList();
-		return new DeckResponses.DeckView(deck.getId(), deck.getName(), result.status(), cards, result.totalCards(),
+		return new DeckResponses.DeckView(deck.getId(), deck.getName(), result.status(), cards,
+				deck.getCoverCard() == null ? null : deck.getCoverCard().getId(), result.totalCards(),
 				isDefense(player, deck), deck.getUpdatedAt(), result.violations());
 	}
 

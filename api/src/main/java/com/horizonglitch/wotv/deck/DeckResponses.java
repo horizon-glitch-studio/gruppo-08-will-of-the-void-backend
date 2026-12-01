@@ -1,5 +1,6 @@
 package com.horizonglitch.wotv.deck;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.horizonglitch.wotv.card.CatalogResponses;
 import java.time.Instant;
 import java.util.List;
@@ -14,7 +15,8 @@ public final class DeckResponses {
 	}
 
 	/** {@code validationErrors} lists every rule the deck breaks now, empty for a VALID deck. */
-	public record DeckView(Long id, String name, DeckStatus status, List<DeckCardView> cards, int totalCards,
+	public record DeckView(Long id, String name, DeckStatus status, List<DeckCardView> cards,
+			@JsonInclude(JsonInclude.Include.ALWAYS) Long coverCardId, int totalCards,
 			boolean isDefenseDeck, Instant updatedAt, List<DeckRules.Violation> validationErrors) {
 	}
 
