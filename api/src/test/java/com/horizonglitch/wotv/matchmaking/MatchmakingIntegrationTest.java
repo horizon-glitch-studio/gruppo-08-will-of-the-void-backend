@@ -376,6 +376,34 @@ class MatchmakingIntegrationTest {
 		assertThat(shieldHours(bob)).isNull();
 	}
 
+	@Test
+	void refreshedListsExcludeOpponentsWhoseAttackLimitIsReached() throws Exception {
+		Cards c = fx.newCards();
+		Player rankedAttacker = fx.newPlayer();
+		Player rankedOpponent = fx.newPlayer();
+		long rankedDeck = fx.defenseDeck(rankedAttacker, c.strong());
+		fx.defenseDeck(rankedOpponent, c.weak());
+		fx.giveList(rankedAttacker, "RANKED", rankedOpponent);
+		wonByChallenger(fx.attack(rankedAttacker, rankedOpponent, "RANKED", rankedDeck), 30);
+
+		String ranked = body(refresh(rankedAttacker, "RANKED").andExpect(status().isOk()));
+		assertThat(JsonPath.<List<Integer>>read(ranked, "$.opponents[*].opponent.id"))
+				.doesNotContain((int) rankedOpponent.id());
+
+		Player quickAttacker = fx.newPlayer();
+		Player quickOpponent = fx.newPlayer();
+		long quickDeck = fx.defenseDeck(quickAttacker, c.strong());
+		fx.defenseDeck(quickOpponent, c.weak());
+		for (int i = 0; i < 3; i++) {
+			fx.giveList(quickAttacker, "QUICK", quickOpponent);
+			wonByChallenger(fx.attack(quickAttacker, quickOpponent, "QUICK", quickDeck), 20);
+		}
+
+		String quick = body(refresh(quickAttacker, "QUICK").andExpect(status().isOk()));
+		assertThat(JsonPath.<List<Integer>>read(quick, "$.opponents[*].opponent.id"))
+				.doesNotContain((int) quickOpponent.id());
+	}
+
 	// ------------------------------------------------------------------ helpers
 
 	private ResultActions refresh(Player player, String mode) throws Exception {
