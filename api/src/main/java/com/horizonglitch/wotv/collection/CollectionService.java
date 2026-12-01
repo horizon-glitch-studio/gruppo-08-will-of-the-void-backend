@@ -10,8 +10,12 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.Sort;
@@ -92,29 +96,55 @@ public class CollectionService {
 	 * (CARD-14), and a stay already ended but not archived yet is archived first.
 	 */
 	@Transactional(propagation = Propagation.MANDATORY)
-	public Added addFromPack(Player player, Card card, int quantity) {
-		Instant now = clock.instant();
-		CollectionCard owned = collection.findById_PlayerIdAndId_CardId(player.getId(), card.getId()).orElse(null);
-		Integer days = card.getRarity().getDurationDays();
-
-		if (days == null) {
-			collection.addPermanent(player.getId(), card.getId(), quantity, now);
-			return new Added(owned == null, null, false);
+	public Map<Long, Added> addFromPack(Player player, Map<Card, Integer> drawnCards) {
+		if (drawnCards.isEmpty()) {
+			return Map.of();
 		}
 
-		Duration stay = Duration.ofDays((long) days * quantity);
-		if (owned != null && owned.getExpiresAt().isAfter(now)) {
-			owned.setExpiresAt(owned.getExpiresAt().plus(stay));
-			return new Added(false, owned.getExpiresAt(), false);
+		List<Long> cardIds = drawnCards.keySet().stream().map(Card::getId).toList();
+		Set<Long> ownedCardIds = new HashSet<>(collection.findOwnedCardIds(player.getId(), cardIds));
+		List<Long> wandererIds = drawnCards.keySet().stream()
+				.filter(card -> card.getRarity().getDurationDays() != null)
+				.map(Card::getId)
+				.toList();
+		Map<Long, CollectionCard> ownedWanderers = new HashMap<>();
+		if (!wandererIds.isEmpty()) {
+			for (CollectionCard owned : collection.findOwned(player.getId(), wandererIds)) {
+				ownedWanderers.put(owned.getId().getCardId(), owned);
+			}
 		}
-		if (owned != null) {
-			archiveStay(owned);
-			owned.setAcquiredAt(now);
-			owned.setExpiresAt(now.plus(stay));
-			return new Added(true, owned.getExpiresAt(), true);
+
+		Map<Long, Added> addedCards = new LinkedHashMap<>();
+		for (Map.Entry<Card, Integer> entry : drawnCards.entrySet()) {
+			Card card = entry.getKey();
+			int quantity = entry.getValue();
+			Instant now = clock.instant();
+			Integer days = card.getRarity().getDurationDays();
+
+			if (days == null) {
+				collection.addPermanent(player.getId(), card.getId(), quantity, now);
+				addedCards.put(card.getId(), new Added(!ownedCardIds.contains(card.getId()), null, false));
+				continue;
+			}
+
+			Duration stay = Duration.ofDays((long) days * quantity);
+			CollectionCard owned = ownedWanderers.get(card.getId());
+			if (owned != null && owned.getExpiresAt().isAfter(now)) {
+				owned.setExpiresAt(owned.getExpiresAt().plus(stay));
+				addedCards.put(card.getId(), new Added(false, owned.getExpiresAt(), false));
+				continue;
+			}
+			if (owned != null) {
+				archiveStay(owned);
+				owned.setAcquiredAt(now);
+				owned.setExpiresAt(now.plus(stay));
+				addedCards.put(card.getId(), new Added(true, owned.getExpiresAt(), true));
+				continue;
+			}
+			CollectionCard arrived = collection.save(newCard(player, card, 1, now, now.plus(stay)));
+			addedCards.put(card.getId(), new Added(true, arrived.getExpiresAt(), false));
 		}
-		CollectionCard arrived = collection.save(newCard(player, card, 1, now, now.plus(stay)));
-		return new Added(true, arrived.getExpiresAt(), false);
+		return addedCards;
 	}
 
 	/** {@code isNew} is true when the card was not on board before; {@code expiresAt} is null for permanent cards. */

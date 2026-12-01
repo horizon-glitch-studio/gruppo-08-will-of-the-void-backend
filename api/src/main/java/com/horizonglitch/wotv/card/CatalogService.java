@@ -4,7 +4,9 @@ import com.horizonglitch.wotv.common.ApiException;
 import com.horizonglitch.wotv.common.PageResponse;
 import com.horizonglitch.wotv.common.Paging;
 import com.horizonglitch.wotv.config.AppProperties;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -97,12 +99,24 @@ public class CatalogService {
 
 	/** Cards by id, active or not: copies already owned of an inactive card can still be played (CARD-10). */
 	public Map<Long, Card> findAll(Collection<Long> ids) {
-		return cards.findAllById(ids).stream().collect(Collectors.toMap(Card::getId, Function.identity()));
+		if (ids.isEmpty()) {
+			return Map.of();
+		}
+		return cards.findAllWithFactionAndRarityByIdIn(ids).stream()
+				.collect(Collectors.toMap(Card::getId, Function.identity()));
 	}
 
-	/** Ids of the active cards of a rarity: the cards a pack slot can give. */
-	public List<Long> activeCardIdsOfRarity(int rarityId) {
-		return cards.findActiveIdsByRarity(rarityId);
+	/** Active candidate card ids grouped by rarity, loaded in one query for a pack opening. */
+	public Map<Integer, List<Long>> activeCardIdsByRarity(Collection<Integer> rarityIds) {
+		if (rarityIds.isEmpty()) {
+			return Map.of();
+		}
+		Map<Integer, List<Long>> candidates = new HashMap<>();
+		for (CardRepository.RarityCardId candidate : cards.findActiveIdsByRarityIds(rarityIds)) {
+			candidates.computeIfAbsent(candidate.getRarityId(), ignored -> new ArrayList<>())
+					.add(candidate.getCardId());
+		}
+		return candidates;
 	}
 
 	public java.util.Optional<Rarity> rarityNamed(String name) {

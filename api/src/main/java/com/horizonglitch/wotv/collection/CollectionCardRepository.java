@@ -18,6 +18,9 @@ public interface CollectionCardRepository
 	@Query("select c from CollectionCard c where c.id.playerId = :playerId and c.id.cardId in :cardIds")
 	List<CollectionCard> findOwned(@Param("playerId") Long playerId, @Param("cardIds") Collection<Long> cardIds);
 
+	@Query("select c.id.cardId from CollectionCard c where c.id.playerId = :playerId and c.id.cardId in :cardIds")
+	List<Long> findOwnedCardIds(@Param("playerId") Long playerId, @Param("cardIds") Collection<Long> cardIds);
+
 	Optional<CollectionCard> findById_PlayerIdAndId_CardId(Long playerId, Long cardId);
 
 	/** Adds permanent copies with one atomic statement, creating the row when the card is new. */
