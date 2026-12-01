@@ -2,6 +2,7 @@ package com.horizonglitch.wotv.card;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -190,6 +191,24 @@ class BackofficeCardIntegrationTest {
 				.andExpect(jsonPath("$.valid").value(true))
 				.andExpect(jsonPath("$.errors").isEmpty());
 		assertThat(jdbc.queryForObject("select count(*) from card where name = ?", Integer.class, name)).isZero();
+	}
+
+	@Test
+	void validationLeavesBalanceNullWhenRarityIsMissingOrUnknown() throws Exception {
+		String missingRarity = cardJson(null, uniqueCardName(), "Gem", null, 14, 14, GEM_IMAGE);
+		mvc.perform(post("/api/v1/backoffice/cards/validate").header("Authorization", bearer())
+				.contentType(MediaType.APPLICATION_JSON).content(missingRarity))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.errors[*].code", hasItem("FIELD_REQUIRED")))
+				.andExpect(jsonPath("$.balanceAfter").value(nullValue()));
+
+		String unknownRarity = cardJson(null, uniqueCardName(), "Gem", null, 14, 14, GEM_IMAGE)
+				.replace("\"rarityId\":null", "\"rarityId\":999999");
+		mvc.perform(post("/api/v1/backoffice/cards/validate").header("Authorization", bearer())
+				.contentType(MediaType.APPLICATION_JSON).content(unknownRarity))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.errors[*].code", hasItem("RARITY_NOT_FOUND")))
+				.andExpect(jsonPath("$.balanceAfter").value(nullValue()));
 	}
 
 	@Test

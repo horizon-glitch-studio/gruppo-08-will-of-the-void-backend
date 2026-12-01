@@ -110,8 +110,8 @@ public class BackofficeCardService {
 		if (check.unbalanced()) {
 			errors.add(new FieldErrorItem("attack", "CARD_UNBALANCED"));
 		}
-		BackofficeCardResponses.BalanceView balance = check.faction() == null ? null
-				: BackofficeCardResponses.BalanceView.of(check.faction(), check.after());
+		BackofficeCardResponses.BalanceView balance = check.faction() == null || check.rarity() == null
+				? null : BackofficeCardResponses.BalanceView.of(check.faction(), check.after());
 		return new BackofficeCardResponses.ValidationView(errors.isEmpty(), errors, balance);
 	}
 
