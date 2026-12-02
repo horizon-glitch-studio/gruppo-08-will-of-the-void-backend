@@ -1,5 +1,6 @@
 package com.horizonglitch.wotv.player;
 
+import com.horizonglitch.wotv.auth.AuthResponses;
 import com.horizonglitch.wotv.security.CurrentPlayer;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -58,10 +59,9 @@ public class ProfileController {
 
 	@Operation(summary = "Change password", security = @SecurityRequirement(name = "bearer"))
 	@PutMapping("/me/password")
-	@ResponseStatus(HttpStatus.NO_CONTENT)
-	public void changePassword(@AuthenticationPrincipal Jwt jwt,
+	public AuthResponses.Tokens changePassword(@AuthenticationPrincipal Jwt jwt,
 			@Valid @RequestBody ProfileRequests.ChangePassword request) {
-		profileService.changePassword(CurrentPlayer.id(jwt), request);
+		return profileService.changePassword(CurrentPlayer.id(jwt), request);
 	}
 
 	@Operation(summary = "Delete the account (soft delete)", security = @SecurityRequirement(name = "bearer"))

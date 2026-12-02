@@ -9,6 +9,7 @@ import com.horizonglitch.wotv.notification.NotificationService;
 import com.horizonglitch.wotv.notification.NotificationType;
 import com.horizonglitch.wotv.pack.PackOpening;
 import com.horizonglitch.wotv.player.Player;
+import com.horizonglitch.wotv.player.PlayerRole;
 import com.horizonglitch.wotv.player.PlayerRepository;
 import com.horizonglitch.wotv.season.Orbit;
 import com.horizonglitch.wotv.season.Season;
@@ -26,10 +27,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Shard income: every change is a {@link ShardTransaction} row plus an atomic update of the balance, in the
- * same transaction. Amounts are multiples of the daily bonus (app.economy.*).
+ * same transaction. Gameplay bonus amounts are multiples of the daily bonus (app.economy.*).
  */
 @Service
 public class ShardService {
+
+	private static final int ADMIN_SHARD_BALANCE_TARGET = 300_000;
 
 	private record Credit(ShardReason reason, int amount, Season season, Short orbit, Player invitedPlayer,
 			NotificationType notificationType) {
@@ -110,6 +113,26 @@ public class ShardService {
 		grant(player, ShardReason.REGISTRATION_BONUS, economy.dailyBonus() * economy.registrationBonusMultiplier());
 	}
 
+	/** Credits Shards to an active player and records the administrative grant in the transaction history. */
+	@Transactional
+	public ShardResponses.AdminGrant grantAdmin(String username, int amount) {
+		Long playerId = players.findActiveIdByUsername(username.trim())
+				.orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "PLAYER_NOT_FOUND",
+						"The player does not exist."));
+		Player player = players.lockById(playerId)
+				.orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "PLAYER_NOT_FOUND",
+						"The player does not exist."));
+
+		int balance = transactions.balanceOf(playerId);
+		if (balance > Integer.MAX_VALUE - amount) {
+			throw new ApiException(HttpStatus.CONFLICT, "SHARD_BALANCE_LIMIT",
+					"The Shard balance cannot exceed the supported maximum.");
+		}
+
+		grant(player, ShardReason.ADMIN_GRANT, amount);
+		return new ShardResponses.AdminGrant(player.getUsername(), amount, balance + amount);
+	}
+
 	/**
 	 * Daily bonus at the first login or claim of the day in the player's time zone, and comeback bonus after at
 	 * least {@code comebackAbsenceDays} without authenticated activity, at most once every
@@ -124,23 +147,23 @@ public class ShardService {
 
 		boolean dailyDue = lastDailyBonus == null
 				|| LocalDate.ofInstant(lastDailyBonus, zone).isBefore(LocalDate.ofInstant(now, zone));
-		if (!dailyDue) {
-			return LoginBonuses.none();
-		}
-
 		int comeback = 0;
-		if (lockedPlayer.isComebackEligible()
+		if (dailyDue && lockedPlayer.isComebackEligible()
 				&& !transactions.existsByPlayer_IdAndReasonAndCreatedAtAfter(lockedPlayer.getId(),
 				ShardReason.COMEBACK_BONUS, now.minus(Duration.ofDays(economy.comebackIntervalDays())))) {
 			comeback = economy.dailyBonus() * economy.comebackBonusMultiplier();
 			grantComebackBonus(lockedPlayer, comeback);
 		}
 
-		int daily = economy.dailyBonus();
-		grantDailyBonus(lockedPlayer, daily);
-		lockedPlayer.setLastDailyBonusAt(now);
-		players.clearComebackEligibility(lockedPlayer.getId());
-		lockedPlayer.setComebackEligible(false);
+		int daily = 0;
+		if (dailyDue) {
+			daily = economy.dailyBonus();
+			grantDailyBonus(lockedPlayer, daily);
+			lockedPlayer.setLastDailyBonusAt(now);
+			players.clearComebackEligibility(lockedPlayer.getId());
+			lockedPlayer.setComebackEligible(false);
+		}
+		refillAdminBalance(lockedPlayer);
 		return new LoginBonuses(daily, comeback);
 	}
 
@@ -162,6 +185,7 @@ public class ShardService {
 		transaction.setAmount(-cost);
 		transaction.setPackOpening(opening);
 		transactions.save(transaction);
+		refillAdminBalance(player);
 	}
 
 	/** The balance in the database, which the Player entity does not follow (see Player). */
@@ -194,6 +218,17 @@ public class ShardService {
 
 	private void grantDailyBonus(Player player, int amount) {
 		grant(player, new Credit(ShardReason.DAILY_BONUS, amount, null, null, null, null));
+	}
+
+	/** Keeps ADMIN balances at or above the testing floor after login and pack purchases. */
+	private void refillAdminBalance(Player player) {
+		if (player.getRole() != PlayerRole.ADMIN) {
+			return;
+		}
+		int balance = transactions.balanceOf(player.getId());
+		if (balance < ADMIN_SHARD_BALANCE_TARGET) {
+			grant(player, ShardReason.ADMIN_REFILL, ADMIN_SHARD_BALANCE_TARGET - balance);
+		}
 	}
 
 	/** Writes one history movement and performs one atomic balance update for its reason. */

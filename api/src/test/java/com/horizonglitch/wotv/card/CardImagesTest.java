@@ -49,7 +49,9 @@ class CardImagesTest {
 			assertThat(folders.map(p -> p.getFileName().toString())).containsExactlyInAnyOrderElementsOf(FACTIONS);
 		}
 		try (Stream<Path> files = Files.walk(CARDS)) {
-			List<String> names = files.filter(Files::isRegularFile).map(p -> CARDS.relativize(p).toString()).toList();
+			List<String> names = files.filter(Files::isRegularFile)
+					.map(p -> CARDS.relativize(p).toString().replace('\\', '/'))
+					.toList();
 			assertThat(names).isNotEmpty().allMatch(n -> n.matches("[a-z-]+/[a-z0-9-]+-(320|640|848)w\\.webp"));
 			Map<String, Long> widthsPerCard = names.stream()
 					.collect(Collectors.groupingBy(n -> n.replaceAll("-\\d+w\\.webp$", ""), Collectors.counting()));
@@ -82,7 +84,9 @@ class CardImagesTest {
 			files = walk.filter(Files::isRegularFile).toList();
 		}
 		Map<String, Long> sizes = files.stream()
-				.collect(Collectors.toMap(p -> "/cards/" + CARDS.relativize(p), p -> p.toFile().length()));
+				.collect(Collectors.toMap(
+						p -> "/cards/" + CARDS.relativize(p).toString().replace('\\', '/'),
+						p -> p.toFile().length()));
 		for (Map.Entry<String, Long> file : sizes.entrySet()) {
 			int length = mvc.perform(get(file.getKey())).andExpect(status().isOk())
 					.andReturn().getResponse().getContentAsByteArray().length;

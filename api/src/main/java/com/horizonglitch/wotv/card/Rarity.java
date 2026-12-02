@@ -4,10 +4,12 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.BatchSize;
 
 /** Rarity of a card: points, deck limits, duration and whether it can be traded. */
 @Entity
 @Table(name = "rarity")
+@BatchSize(size = 32)
 @Getter
 @Setter
 @NoArgsConstructor

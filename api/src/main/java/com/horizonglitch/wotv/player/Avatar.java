@@ -20,7 +20,7 @@ public class Avatar {
 	@Column(nullable = false, unique = true, length = 50)
 	private String name;
 
-	/** Relative path of the static file, for example {@code /avatars/03.webp}. */
+	/** Base path for the responsive static images, for example {@code /avatars/avatar-01}. */
 	@Column(name = "image_url", nullable = false)
 	private String imageUrl;
 

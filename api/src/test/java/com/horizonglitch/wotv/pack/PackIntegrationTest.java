@@ -94,9 +94,27 @@ class PackIntegrationTest {
 		assertThat(jdbc.queryForObject("select amount from shard_transaction where pack_opening_id = ?",
 				Integer.class, openingId)).isEqualTo(-300);
 		assertThat(jdbc.queryForObject("select coalesce(sum(quantity), 0) from collection_card where player_id = ?",
-				Integer.class, playerId)).isEqualTo(5);
+				Integer.class, playerId)).isEqualTo(35);
 		assertThat(jdbc.queryForObject("select packs_without_champion + standard_packs_without_elect "
 				+ "from pack_guarantee where player_id = ?", Integer.class, playerId)).isBetween(0, 2);
+	}
+
+	@Test
+	void refillsAnAdminBackToTheShardFloorAfterBuyingAPack() throws Exception {
+		Shop shop = newShop();
+		String token = newPlayer();
+		long playerId = playerId(token);
+		jdbc.update("update player set role = 'ADMIN', shard_balance = 300 where id = ?", playerId);
+
+		open(token, shop.standard).andExpect(status().isCreated())
+				.andExpect(jsonPath("$.shardBalance").value(300000));
+
+		assertThat(balance(playerId)).isEqualTo(300000);
+		assertThat(jdbc.queryForObject("""
+				select amount from shard_transaction
+				where player_id = ? and reason = 'ADMIN_REFILL'
+				order by id desc limit 1
+				""", Integer.class, playerId)).isEqualTo(300000);
 	}
 
 	@Test
@@ -278,3 +296,4 @@ class PackIntegrationTest {
 		return mvc.perform(request.header("Authorization", "Bearer " + token));
 	}
 }
+

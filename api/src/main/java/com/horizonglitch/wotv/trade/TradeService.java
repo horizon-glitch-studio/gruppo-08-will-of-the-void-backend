@@ -3,6 +3,7 @@ package com.horizonglitch.wotv.trade;
 import com.horizonglitch.wotv.card.Card;
 import com.horizonglitch.wotv.card.CatalogResponses;
 import com.horizonglitch.wotv.card.CatalogService;
+import com.horizonglitch.wotv.collection.CollectionResponses;
 import com.horizonglitch.wotv.collection.CollectionService;
 import com.horizonglitch.wotv.common.ApiError;
 import com.horizonglitch.wotv.common.ApiException;
@@ -105,6 +106,16 @@ public class TradeService {
 		}
 		notifications.notifyTrade(recipient, NotificationType.TRADE_RECEIVED, trade);
 		return view(trade);
+	}
+
+	@Transactional(readOnly = true)
+	public PageResponse<CollectionResponses.TradeableItem> recipientCards(long requesterId, String username,
+			Integer factionId, Integer rarityId, Integer page, Integer size) {
+		players.getActive(requesterId);
+		Player recipient = players.findActiveByUsername(username.trim())
+				.orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "PLAYER_NOT_FOUND",
+						"The player does not exist."));
+		return collection.listTradeable(recipient.getId(), factionId, rarityId, page, size);
 	}
 
 	@Transactional(readOnly = true)
