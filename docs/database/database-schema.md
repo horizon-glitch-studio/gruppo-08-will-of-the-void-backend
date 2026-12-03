@@ -36,7 +36,7 @@ In the relationship tables below, the **Cardinality** column reads from parent t
 
 ## 1 · Player, Shards and notifications
 
-Everything starts from `player`: the avatars a player can choose are in `avatar`, the accessibility settings synced with the account are in `player_settings`, the tokens for email verification, password reset and login refresh are in `player_token`, every change to the Shard balance is recorded with its origin in `shard_transaction`, and what happens while the player is offline ends up in `notification`.
+Everything starts from `player`: the avatars a player can choose are in `avatar`, the account settings synced with the account are in `player_settings`, the tokens for email verification, password reset and login refresh are in `player_token`, every change to the Shard balance is recorded with its origin in `shard_transaction`, and what happens while the player is offline ends up in `notification`.
 
 ```mermaid
 erDiagram

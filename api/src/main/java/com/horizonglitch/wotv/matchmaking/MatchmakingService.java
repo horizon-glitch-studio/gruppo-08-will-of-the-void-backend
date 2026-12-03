@@ -116,7 +116,8 @@ public class MatchmakingService {
 
 	/**
 	 * Attacks an opponent of the current list (MODE-10). RANKED is always instant and needs a valid defense deck
-	 * from both Summoners (MODE-08); QUICK becomes a challenge when the opponent has none (MODE-14). The entry is
+	 * from both Summoners (MODE-08); QUICK becomes a challenge when the opponent has no defense deck or has disabled
+	 * automatic defense (MODE-14, MODE-27). The entry is
 	 * linked to the battle only when it is PLAYED, so a rejected or expired challenge leaves the opponent available.
 	 */
 	@Transactional

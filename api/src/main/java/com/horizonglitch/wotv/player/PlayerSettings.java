@@ -7,7 +7,7 @@ import lombok.Setter;
 import java.time.Instant;
 import org.hibernate.annotations.UpdateTimestamp;
 
-/** Accessibility settings, one row per Summoner, created at registration. */
+/** Account settings, one row per Summoner, created at registration. */
 @Entity
 @Table(name = "player_settings")
 @Getter
@@ -33,6 +33,9 @@ public class PlayerSettings {
 	/** Writes faction, rarity and advantages as text next to their colour or icon. */
 	@Column(name = "show_text_labels", nullable = false)
 	private boolean showTextLabels;
+
+	@Column(name = "automatic_defense", nullable = false)
+	private boolean automaticDefense = true;
 
 	@UpdateTimestamp
 	@Column(name = "updated_at", nullable = false)

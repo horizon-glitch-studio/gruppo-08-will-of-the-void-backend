@@ -46,12 +46,13 @@ public record AppProperties(String frontendUrl, Cors cors, Jwt jwt, Tokens token
 	}
 
 	/**
-	 * Opponent lists, attack limits and shield of rules/game-modes.md (MODE-09 to MODE-22).
-	 * {@code trophyRanges} holds the search range of each Orbit, from Orbit 1 to Orbit 4 (MODE-12).
+	 * Opponent lists, attack limits, shield and pending challenge cap of rules/game-modes.md (MODE-09 to MODE-22,
+	 * MODE-28). {@code trophyRanges} holds the search range of each Orbit, from Orbit 1 to Orbit 4 (MODE-12).
 	 */
 	public record Matchmaking(int listSize, Duration refreshCooldown, Duration quickActive, List<Integer> trophyRanges,
 			int rankedAttacksPerOpponent, int quickAttacksPerOpponent, Duration attackWindow,
-			int shieldTriggerAttacks, Duration shieldWindow, Duration shieldDuration) {
+			int shieldTriggerAttacks, Duration shieldWindow, Duration shieldDuration,
+			int maxPendingChallengesReceived) {
 	}
 
 	/**

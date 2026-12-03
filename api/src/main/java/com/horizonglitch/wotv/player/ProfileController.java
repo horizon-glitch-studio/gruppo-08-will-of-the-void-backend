@@ -52,13 +52,13 @@ public class ProfileController {
 		return profileService.update(CurrentPlayer.id(jwt), request);
 	}
 
-	@Operation(summary = "Accessibility settings", security = @SecurityRequirement(name = "bearer"))
+	@Operation(summary = "Player settings", security = @SecurityRequirement(name = "bearer"))
 	@GetMapping("/me/settings")
 	public ProfileResponses.Settings settings(@AuthenticationPrincipal Jwt jwt) {
 		return profileService.settings(CurrentPlayer.id(jwt));
 	}
 
-	@Operation(summary = "Change accessibility settings", security = @SecurityRequirement(name = "bearer"))
+	@Operation(summary = "Change player settings", security = @SecurityRequirement(name = "bearer"))
 	@PatchMapping("/me/settings")
 	public ProfileResponses.Settings updateSettings(@AuthenticationPrincipal Jwt jwt,
 			@RequestBody ProfileRequests.UpdateSettings request) {

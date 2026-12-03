@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -165,6 +166,8 @@ class MatchmakingIntegrationTest {
 		fx.defenseDeck(bob, c.weak());
 		fx.setTrophies(alice, 1000);
 		fx.setTrophies(bob, 1000);
+		fx.authed(patch("/api/v1/users/me/settings").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"automaticDefense\":false}"), bob).andExpect(status().isOk());
 		fx.giveList(alice, "RANKED", bob);
 
 		fx.attack(alice, carol, "RANKED", aliceDeck).andExpect(status().isConflict())
@@ -345,6 +348,54 @@ class MatchmakingIntegrationTest {
 		assertThat(fx.trophies(bob)).isEqualTo(500);
 		fx.attack(alice, bob, "QUICK", aliceDeck).andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value("OPPONENT_ALREADY_ATTACKED"));
+	}
+
+	@Test
+	void disablingAutomaticDefenseMakesQuickAttacksChallengesDespiteAValidDefenseDeck() throws Exception {
+		Cards c = fx.newCards();
+		Player alice = fx.newPlayer();
+		Player bob = fx.newPlayer();
+		long aliceDeck = fx.deck(alice, "Attack", c.strong());
+		long bobDeck = fx.defenseDeck(bob, c.weak());
+		fx.giveList(alice, "QUICK", bob);
+		fx.authed(patch("/api/v1/users/me/settings").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"automaticDefense\":false}"), bob).andExpect(status().isOk());
+
+		long battleId = id(fx.attack(alice, bob, "QUICK", aliceDeck).andExpect(status().isCreated())
+				.andExpect(jsonPath("$.status").value("PENDING")));
+		fx.withDeck("/api/v1/battles/" + battleId + "/accept", bob, bobDeck)
+				.andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PLAYED"));
+	}
+
+	@Test
+	void capsUnexpiredReceivedChallengesAcrossFriendAndQuick() throws Exception {
+		Cards c = fx.newCards();
+		Player target = fx.newPlayer();
+		for (int i = 0; i < 9; i++) {
+			Player challenger = fx.newPlayer();
+			long deck = fx.deck(challenger, "Attack", c.strong());
+			fx.befriend(challenger, target);
+			fx.friendBattle(challenger, target, deck).andExpect(status().isCreated())
+					.andExpect(jsonPath("$.status").value("PENDING"));
+		}
+
+		Player quickChallenger = fx.newPlayer();
+		long quickDeck = fx.deck(quickChallenger, "Attack", c.strong());
+		fx.giveList(quickChallenger, "QUICK", target);
+		fx.attack(quickChallenger, target, "QUICK", quickDeck).andExpect(status().isCreated())
+				.andExpect(jsonPath("$.status").value("PENDING"));
+
+		Player overflowChallenger = fx.newPlayer();
+		long overflowDeck = fx.deck(overflowChallenger, "Attack", c.strong());
+		fx.befriend(overflowChallenger, target);
+		fx.friendBattle(overflowChallenger, target, overflowDeck).andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("CHALLENGE_INBOX_FULL"))
+				.andExpect(jsonPath("$.details.limit").value(10));
+
+		jdbc.update("update battle set expires_at = now() - interval '1 minute' where id = "
+				+ "(select min(id) from battle where opponent_id = ? and status = 'PENDING')", target.id());
+		fx.friendBattle(overflowChallenger, target, overflowDeck).andExpect(status().isCreated())
+				.andExpect(jsonPath("$.status").value("PENDING"));
 	}
 
 	@Test
