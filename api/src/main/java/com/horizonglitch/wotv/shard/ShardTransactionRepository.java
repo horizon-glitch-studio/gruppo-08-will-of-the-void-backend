@@ -1,6 +1,7 @@
 package com.horizonglitch.wotv.shard;
 
 import java.time.Instant;
+import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -20,6 +21,10 @@ public interface ShardTransactionRepository extends JpaRepository<ShardTransacti
 	boolean existsByPlayer_IdAndReason(Long playerId, ShardReason reason);
 
 	boolean existsByInvitedPlayer_Id(Long invitedPlayerId);
+
+	@Query(value = "SELECT invited_player_id FROM shard_transaction "
+			+ "WHERE reason = 'INVITE_BONUS' AND invited_player_id IN (:invitedPlayerIds)", nativeQuery = true)
+	List<Long> findInviteBonusPlayerIds(@Param("invitedPlayerIds") List<Long> invitedPlayerIds);
 
 	boolean existsByPlayer_IdAndReasonAndSeason_IdAndOrbit(Long playerId, ShardReason reason, Integer seasonId,
 			Short orbit);

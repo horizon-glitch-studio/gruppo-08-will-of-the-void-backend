@@ -21,7 +21,8 @@ public final class DeckRequests {
 	/** Create or replace a deck: the name and the whole card list. */
 	public record Save(
 			@NotBlank(message = "FIELD_REQUIRED") @Size(max = 100, message = "DECK_NAME_TOO_LONG") String name,
-			@NotNull(message = "FIELD_REQUIRED") List<@Valid @NotNull(message = "FIELD_REQUIRED") CardQuantity> cards) {
+			@NotNull(message = "FIELD_REQUIRED") List<@Valid @NotNull(message = "FIELD_REQUIRED") CardQuantity> cards,
+			Long coverCardId) {
 	}
 
 	/** Check a composition without saving it. */

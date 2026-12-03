@@ -327,6 +327,33 @@ Field notes:
 
 Errors: 401 `TOKEN_INVALID`.
 
+### 2.1.1 Invites
+
+Returns the Summoners who registered with the current player's invite code, newest first. Email addresses are not exposed.
+
+- **URL:** `/users/me/invites`
+- **Method:** `GET`
+- **Authentication:** required
+
+**200 OK** response:
+
+```json
+[
+  {
+    "username": "new_summoner",
+    "registeredAt": "2026-11-08T16:00:00Z",
+    "emailVerified": false,
+    "distinctOpponents": 3,
+    "requiredOpponents": 10,
+    "bonusReceived": false
+  }
+]
+```
+
+`distinctOpponents` counts opponents in all `PLAYED` battles and modes. `bonusReceived` is true once the invite bonus has been granted to the inviter.
+
+Errors: 401 `TOKEN_INVALID`.
+
 ### 2.2 Update profile
 
 - **URL:** `/users/me`

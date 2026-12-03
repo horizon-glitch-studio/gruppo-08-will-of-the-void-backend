@@ -44,6 +44,15 @@ public final class ProfileResponses {
 		long pendingChallengesReceived) {
 	}
 
+	public record Invite(
+			String username,
+			Instant registeredAt,
+			boolean emailVerified,
+			long distinctOpponents,
+			int requiredOpponents,
+			boolean bonusReceived) {
+	}
+
 	public record Settings(boolean reduceMotion, boolean reduceTransparency, boolean showTextLabels) {
 
 		static Settings of(PlayerSettings settings) {

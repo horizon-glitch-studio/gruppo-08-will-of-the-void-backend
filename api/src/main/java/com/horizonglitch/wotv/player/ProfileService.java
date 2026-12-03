@@ -4,6 +4,7 @@ import com.horizonglitch.wotv.auth.TokenService;
 import com.horizonglitch.wotv.auth.TokenType;
 import com.horizonglitch.wotv.auth.AuthResponses;
 import com.horizonglitch.wotv.battle.BattleService;
+import com.horizonglitch.wotv.battle.BattleRepository;
 import com.horizonglitch.wotv.battle.BattleStatsService;
 import com.horizonglitch.wotv.common.ApiError;
 import com.horizonglitch.wotv.common.ApiException;
@@ -11,12 +12,16 @@ import com.horizonglitch.wotv.common.PasswordRules;
 import com.horizonglitch.wotv.common.TimezoneRules;
 import com.horizonglitch.wotv.config.AppProperties;
 import com.horizonglitch.wotv.season.Orbit;
+import com.horizonglitch.wotv.shard.ShardTransactionRepository;
 import com.horizonglitch.wotv.trade.TradeService;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -30,6 +35,8 @@ public class ProfileService {
 	private final PlayerSettingsRepository settings;
 	private final AvatarRepository avatars;
 	private final BattleStatsService battleStats;
+	private final BattleRepository battles;
+	private final ShardTransactionRepository shardTransactions;
 	private final TokenService tokenService;
 	private final TradeService tradeService;
 	private final BattleService battleService;
@@ -38,13 +45,16 @@ public class ProfileService {
 	private final Clock clock;
 
 	public ProfileService(PlayerRepository players, PlayerSettingsRepository settings, AvatarRepository avatars,
-			BattleStatsService battleStats, TokenService tokenService, TradeService tradeService,
+			BattleStatsService battleStats, BattleRepository battles, ShardTransactionRepository shardTransactions,
+			TokenService tokenService, TradeService tradeService,
 			BattleService battleService, PasswordEncoder passwordEncoder,
 			AppProperties properties, Clock clock) {
 		this.players = players;
 		this.settings = settings;
 		this.avatars = avatars;
 		this.battleStats = battleStats;
+		this.battles = battles;
+		this.shardTransactions = shardTransactions;
 		this.tokenService = tokenService;
 		this.tradeService = tradeService;
 		this.battleService = battleService;
@@ -56,6 +66,29 @@ public class ProfileService {
 	@Transactional(readOnly = true)
 	public ProfileResponses.Me me(long playerId) {
 		return toMe(current(playerId));
+	}
+
+	@Transactional(readOnly = true)
+	public List<ProfileResponses.Invite> invites(long playerId) {
+		current(playerId);
+		List<Player> invitees = players.findByInvitedBy_IdOrderByCreatedAtDesc(playerId);
+		if (invitees.isEmpty()) {
+			return List.of();
+		}
+
+		List<Long> inviteeIds = invitees.stream().map(Player::getId).toList();
+		Map<Long, Long> opponentsByPlayer = battles.countDistinctPlayedOpponentsForPlayers(inviteeIds).stream()
+				.collect(Collectors.toMap(BattleRepository.InviteeOpponentCount::getPlayerId,
+						BattleRepository.InviteeOpponentCount::getOpponentCount));
+		Set<Long> rewardedPlayers = Set.copyOf(shardTransactions.findInviteBonusPlayerIds(inviteeIds));
+		int requiredOpponents = properties.economy().inviteRequiredOpponents();
+		return invitees.stream().map(invitee -> new ProfileResponses.Invite(
+				invitee.getUsername(),
+				invitee.getCreatedAt(),
+				invitee.getEmailVerifiedAt() != null,
+				opponentsByPlayer.getOrDefault(invitee.getId(), 0L),
+				requiredOpponents,
+				rewardedPlayers.contains(invitee.getId()))).toList();
 	}
 
 	/**

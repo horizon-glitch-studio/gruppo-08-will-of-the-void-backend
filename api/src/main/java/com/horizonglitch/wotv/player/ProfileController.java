@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -35,6 +36,13 @@ public class ProfileController {
 	@GetMapping("/me")
 	public ProfileResponses.Me me(@AuthenticationPrincipal Jwt jwt) {
 		return profileService.me(CurrentPlayer.id(jwt));
+	}
+
+	@Operation(summary = "Summoners registered with the current player's invite code",
+			security = @SecurityRequirement(name = "bearer"))
+	@GetMapping("/me/invites")
+	public List<ProfileResponses.Invite> invites(@AuthenticationPrincipal Jwt jwt) {
+		return profileService.invites(CurrentPlayer.id(jwt));
 	}
 
 	@Operation(summary = "Change avatar or time zone", security = @SecurityRequirement(name = "bearer"))

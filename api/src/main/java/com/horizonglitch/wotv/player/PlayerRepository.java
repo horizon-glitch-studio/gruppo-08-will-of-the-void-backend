@@ -24,6 +24,8 @@ public interface PlayerRepository extends JpaRepository<Player, Long> {
 
 	Optional<Player> findByInviteCodeAndDeletedAtIsNull(String inviteCode);
 
+	List<Player> findByInvitedBy_IdOrderByCreatedAtDesc(Long inviterId);
+
 	Optional<Player> findByIdAndDeletedAtIsNull(Long id);
 
 	@Query("select count(p) > 0 from Player p where lower(p.username) = lower(:username)")

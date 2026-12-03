@@ -124,6 +124,17 @@ class AuthIntegrationTest {
 		registerWithInvite(invited, code).andExpect(status().isCreated());
 		assertThat(jdbc.queryForObject("select i.username from player p join player i on i.id = p.invited_by_id "
 				+ "where p.username = ?", String.class, invited)).isEqualTo(inviter);
+		String inviterToken = JsonPath.read(login(inviter).andReturn().getResponse().getContentAsString(), "$.accessToken");
+		mvc.perform(get("/api/v1/users/me/invites").header("Authorization", "Bearer " + inviterToken))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.length()").value(1))
+				.andExpect(jsonPath("$[0].username").value(invited))
+				.andExpect(jsonPath("$[0].registeredAt").isNotEmpty())
+				.andExpect(jsonPath("$[0].emailVerified").value(false))
+				.andExpect(jsonPath("$[0].distinctOpponents").value(0))
+				.andExpect(jsonPath("$[0].requiredOpponents").value(properties.economy().inviteRequiredOpponents()))
+				.andExpect(jsonPath("$[0].bonusReceived").value(false))
+				.andExpect(jsonPath("$[0].email").doesNotExist());
 	}
 
 	@Test
@@ -152,6 +163,15 @@ class AuthIntegrationTest {
 
 		int inviteBonus = properties.economy().dailyBonus() * properties.economy().inviteBonusMultiplier();
 		assertThat(balance(inviter)).isEqualTo(balanceBefore + inviteBonus);
+		String inviterToken = JsonPath.read(login(inviter).andReturn().getResponse().getContentAsString(), "$.accessToken");
+		mvc.perform(get("/api/v1/users/me/invites").header("Authorization", "Bearer " + inviterToken))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.length()").value(1))
+				.andExpect(jsonPath("$[0].username").value(invited))
+				.andExpect(jsonPath("$[0].emailVerified").value(true))
+				.andExpect(jsonPath("$[0].distinctOpponents").value(10))
+				.andExpect(jsonPath("$[0].requiredOpponents").value(properties.economy().inviteRequiredOpponents()))
+				.andExpect(jsonPath("$[0].bonusReceived").value(true));
 		assertThat(jdbc.queryForObject("select count(*) from shard_transaction where player_id = ? "
 				+ "and reason = 'INVITE_BONUS' and invited_player_id = ?", Integer.class, inviterId, invitedId)).isEqualTo(1);
 		assertThat(jdbc.queryForObject("select count(*) from notification where player_id = ? and type = 'INVITE_BONUS'",
