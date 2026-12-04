@@ -18,9 +18,8 @@ import com.horizonglitch.wotv.season.Orbit;
 import jakarta.persistence.EntityManager;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
-import java.util.stream.Collectors;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.http.HttpStatus;
@@ -178,29 +177,31 @@ public class MatchmakingService {
 
 	private void fill(OpponentList list, Instant now, Long[] excludedIds) {
 		long playerId = list.getId().getPlayerId();
-		// When refreshing, fetch more candidates than needed so that, after excluding the opponents
-		// already shown in the previous list, we can still return a full list (MODE-09, MODE-13).
-		int requested = (excludedIds == null || excludedIds.length == 0)
-				? rules.listSize()
-				: rules.listSize() * 3;
-		List<PlayerRepository.Candidate> allCandidates = list.getId().getMode() == BattleMode.RANKED
-				? rankedCandidates(playerId, now, requested)
-				: playerRows.findQuickCandidates(playerId, now.minus(rules.quickActive()),
-						now.minus(rules.attackWindow()), rules.quickAttacksPerOpponent(), requested);
-		Set<Long> excludedSet = excludedIds == null ? Set.of() : Set.of(excludedIds);
-		List<PlayerRepository.Candidate> candidates = allCandidates.stream()
-				.filter(c -> !excludedSet.contains(c.getId()))
-				.limit(rules.listSize())
-				.collect(Collectors.toList());
-		// MODE-09: always return a full list; if excluding previously shown opponents leaves too few,
-		// fall back to showing them again rather than returning an empty/short list.
-		if (candidates.size() < rules.listSize() && excludedIds != null && excludedIds.length > 0) {
-			allCandidates = list.getId().getMode() == BattleMode.RANKED
-					? rankedCandidates(playerId, now, rules.listSize())
+		Long[] previouslyShown = excludedIds == null ? new Long[0] : excludedIds;
+		List<PlayerRepository.Candidate> newCandidates;
+		List<PlayerRepository.Candidate> previousCandidates = List.of();
+		if (list.getId().getMode() == BattleMode.RANKED) {
+			TrophyRange range = rankedRange(playerId, now);
+			newCandidates = rankedCandidates(playerId, now, range, previouslyShown, rules.listSize());
+			if (newCandidates.size() < rules.listSize() && previouslyShown.length > 0) {
+				previousCandidates = rankedCandidatesAmong(playerId, now, range, previouslyShown,
+						rules.listSize() - newCandidates.size());
+			}
+		} else {
+			newCandidates = previouslyShown.length == 0
+					? playerRows.findQuickCandidates(playerId, now.minus(rules.quickActive()),
+							now.minus(rules.attackWindow()), rules.quickAttacksPerOpponent(), rules.listSize())
 					: playerRows.findQuickCandidates(playerId, now.minus(rules.quickActive()),
-							now.minus(rules.attackWindow()), rules.quickAttacksPerOpponent(), rules.listSize());
-			candidates = allCandidates.stream().limit(rules.listSize()).collect(Collectors.toList());
+							now.minus(rules.attackWindow()), rules.quickAttacksPerOpponent(), previouslyShown,
+							rules.listSize());
+			if (newCandidates.size() < rules.listSize() && previouslyShown.length > 0) {
+				previousCandidates = playerRows.findQuickCandidatesAmong(playerId, now.minus(rules.quickActive()),
+						now.minus(rules.attackWindow()), rules.quickAttacksPerOpponent(), previouslyShown,
+						rules.listSize() - newCandidates.size());
+			}
 		}
+		List<PlayerRepository.Candidate> candidates = new ArrayList<>(newCandidates);
+		candidates.addAll(previousCandidates);
 		list.setGeneratedAt(now);
 		short position = 1;
 		for (PlayerRepository.Candidate candidate : candidates) {
@@ -212,23 +213,42 @@ public class MatchmakingService {
 	}
 
 	/**
-	 * MODE-12 and MODE-13: opponents within the range of the player's Orbit, never below 0; while the list is not
-	 * full the range is doubled, until it covers every Summoner.
+	 * MODE-12 and MODE-13: choose a range from all available opponents, before excluding those shown on the old
+	 * list. The range is doubled only until the list-size threshold is met or every Summoner is covered.
 	 */
-		private List<PlayerRepository.Candidate> rankedCandidates(long playerId, Instant now, int requested) {
+	private TrophyRange rankedRange(long playerId, Instant now) {
 		int trophies = playerRows.trophiesOf(playerId);
 		int highest = playerRows.maxTrophies();
 		int range = rules.trophyRanges().get(Orbit.fromTrophies(trophies).ordinal());
 		while (true) {
 			int min = Math.max(0, trophies - range);
 			int max = (int) Math.min(Integer.MAX_VALUE, (long) trophies + range);
-			List<PlayerRepository.Candidate> found = playerRows.findRankedCandidates(playerId, now, min, max,
-					now.minus(rules.attackWindow()), rules.rankedAttacksPerOpponent(), requested);
-			if (found.size() >= requested || (min == 0 && max >= highest)) {
-				return found;
+			List<PlayerRepository.Candidate> found = rankedCandidates(playerId, now,
+					new TrophyRange(min, max), new Long[0], rules.listSize());
+			if (found.size() >= rules.listSize() || (min == 0 && max >= highest)) {
+				return new TrophyRange(min, max);
 			}
 			range = (int) Math.min(Integer.MAX_VALUE, (long) range * 2);
 		}
+	}
+
+	private List<PlayerRepository.Candidate> rankedCandidates(long playerId, Instant now, TrophyRange range,
+			Long[] excludedIds, int size) {
+		if (excludedIds.length == 0) {
+			return playerRows.findRankedCandidates(playerId, now, range.minTrophies(), range.maxTrophies(),
+					now.minus(rules.attackWindow()), rules.rankedAttacksPerOpponent(), size);
+		}
+		return playerRows.findRankedCandidates(playerId, now, range.minTrophies(), range.maxTrophies(),
+				now.minus(rules.attackWindow()), rules.rankedAttacksPerOpponent(), excludedIds, size);
+	}
+
+	private List<PlayerRepository.Candidate> rankedCandidatesAmong(long playerId, Instant now, TrophyRange range,
+			Long[] candidateIds, int size) {
+		return playerRows.findRankedCandidatesAmong(playerId, now, range.minTrophies(), range.maxTrophies(),
+				now.minus(rules.attackWindow()), rules.rankedAttacksPerOpponent(), candidateIds, size);
+	}
+
+	private record TrophyRange(int minTrophies, int maxTrophies) {
 	}
 
 	private Instant refreshAvailableAt(OpponentList list) {

@@ -118,6 +118,69 @@ class MatchmakingIntegrationTest {
 	}
 
 	@Test
+	void rankedRefreshKeepsTheOriginalTrophyRangeWhenEnoughCandidatesAreInsideIt() throws Exception {
+		int trophies = isolatedRankedTrophies();
+		Player me = fx.newPlayer();
+		fx.setTrophies(me, trophies);
+		List<Player> previouslyShown = new ArrayList<>();
+		List<Integer> newOpponentIds = new ArrayList<>();
+		for (int i = 0; i < 5; i++) {
+			Player oldOpponent = fx.newPlayer();
+			fx.setTrophies(oldOpponent, trophies + i - 2);
+			storedDefenseDeck(oldOpponent, "VALID");
+			previouslyShown.add(oldOpponent);
+
+			Player newOpponent = fx.newPlayer();
+			fx.setTrophies(newOpponent, trophies + i - 2);
+			storedDefenseDeck(newOpponent, "VALID");
+			newOpponentIds.add((int) newOpponent.id());
+
+			Player distantOpponent = fx.newPlayer();
+			fx.setTrophies(distantOpponent, trophies + 80 + i);
+			storedDefenseDeck(distantOpponent, "VALID");
+		}
+		fx.giveList(me, "RANKED", previouslyShown.toArray(new Player[0]));
+		jdbc.update("update opponent_list set generated_at = now() - interval '6 seconds' "
+				+ "where player_id = ? and mode = 'RANKED'", me.id());
+
+		String refreshed = body(refresh(me, "RANKED").andExpect(status().isOk())
+				.andExpect(jsonPath("$.opponents.length()").value(5)));
+		List<Integer> refreshedIds = JsonPath.read(refreshed, "$.opponents[*].opponent.id");
+		assertThat(refreshedIds).containsExactlyInAnyOrderElementsOf(newOpponentIds);
+		for (int currentTrophies : JsonPath.<List<Integer>>read(refreshed, "$.opponents[*].trophies")) {
+			assertThat(currentTrophies).isBetween(trophies - 50, trophies + 50);
+		}
+	}
+
+	@Test
+	void rankedRefreshFillsOnlyMissingPositionsWithPreviouslyShownOpponents() throws Exception {
+		int trophies = isolatedRankedTrophies();
+		Player me = fx.newPlayer();
+		fx.setTrophies(me, trophies);
+		List<Player> previouslyShown = new ArrayList<>();
+		List<Integer> previouslyShownIds = new ArrayList<>();
+		for (int i = 0; i < 5; i++) {
+			Player oldOpponent = fx.newPlayer();
+			fx.setTrophies(oldOpponent, trophies + i - 2);
+			storedDefenseDeck(oldOpponent, "VALID");
+			previouslyShown.add(oldOpponent);
+			previouslyShownIds.add((int) oldOpponent.id());
+		}
+		Player onlyNewOpponent = fx.newPlayer();
+		fx.setTrophies(onlyNewOpponent, trophies + 10);
+		storedDefenseDeck(onlyNewOpponent, "VALID");
+		fx.giveList(me, "RANKED", previouslyShown.toArray(new Player[0]));
+		jdbc.update("update opponent_list set generated_at = now() - interval '6 seconds' "
+				+ "where player_id = ? and mode = 'RANKED'", me.id());
+
+		String refreshed = body(refresh(me, "RANKED").andExpect(status().isOk())
+				.andExpect(jsonPath("$.opponents.length()").value(5)));
+		List<Integer> refreshedIds = JsonPath.read(refreshed, "$.opponents[*].opponent.id");
+		assertThat(refreshedIds).contains((int) onlyNewOpponent.id());
+		assertThat(refreshedIds.stream().filter(previouslyShownIds::contains)).hasSize(4);
+	}
+
+	@Test
 	void aQuickListHoldsActiveSummonersAndRefreshHasACooldown() throws Exception {
 		Player me = fx.newPlayer();
 		List<Player> others = new ArrayList<>();
@@ -467,6 +530,25 @@ class MatchmakingIntegrationTest {
 		long deckId = jdbc.queryForObject("insert into deck (player_id, name, status) values (?, 'Defense', ?) "
 				+ "returning id", Long.class, player.id(), status);
 		jdbc.update("update player set defense_deck_id = ? where id = ?", deckId, player.id());
+	}
+
+	private int isolatedRankedTrophies() {
+		List<Integer> occupiedTrophies = jdbc.queryForList("""
+				select p.trophies from player p join deck d on d.id = p.defense_deck_id
+				where p.deleted_at is null and d.status = 'VALID' and p.trophies >= 1000
+				order by p.trophies
+				""", Integer.class);
+		int candidate = 1_000_000;
+		for (int occupied : occupiedTrophies) {
+			if ((long) occupied < (long) candidate - 100) {
+				continue;
+			}
+			if ((long) occupied > (long) candidate + 100) {
+				break;
+			}
+			candidate = occupied + 101;
+		}
+		return candidate;
 	}
 
 	/** Hours left of the shield: null without one, zero or less when it has ended. */
