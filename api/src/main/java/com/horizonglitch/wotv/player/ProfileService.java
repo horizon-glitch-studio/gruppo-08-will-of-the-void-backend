@@ -150,6 +150,9 @@ public class ProfileService {
 		if (request.showTextLabels() != null) {
 			current.setShowTextLabels(request.showTextLabels());
 		}
+		if (request.automaticDefense() != null) {
+			current.setAutomaticDefense(request.automaticDefense());
+		}
 		return ProfileResponses.Settings.of(current);
 	}
 

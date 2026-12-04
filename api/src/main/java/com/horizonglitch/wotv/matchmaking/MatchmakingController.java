@@ -47,7 +47,7 @@ public class MatchmakingController {
 		return matchmaking.refresh(CurrentPlayer.id(jwt), request.mode());
 	}
 
-	@Operation(summary = "Attack an opponent of the list: played at once, or a challenge in QUICK without defense deck")
+	@Operation(summary = "Attack an opponent of the list: Ranked is instant; Quick may create a challenge")
 	@PostMapping("/{opponentId}/battle")
 	@ResponseStatus(HttpStatus.CREATED)
 	public BattleResponses.BattleView attack(@AuthenticationPrincipal Jwt jwt, @PathVariable long opponentId,

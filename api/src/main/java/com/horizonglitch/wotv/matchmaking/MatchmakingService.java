@@ -18,6 +18,7 @@ import com.horizonglitch.wotv.season.Orbit;
 import jakarta.persistence.EntityManager;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -71,7 +72,7 @@ public class MatchmakingService {
 			list = new OpponentList();
 			list.setId(new OpponentListId(playerId, mode));
 			list.setPlayer(player);
-			fill(list, clock.instant());
+			fill(list, clock.instant(), new Long[0]);
 			entityManager.persist(list);
 		}
 		return view(list);
@@ -89,17 +90,22 @@ public class MatchmakingService {
 			list = new OpponentList();
 			list.setId(new OpponentListId(playerId, mode));
 			list.setPlayer(player);
+			fill(list, now, new Long[0]);
 		} else {
 			Instant available = refreshAvailableAt(list);
 			if (available.isAfter(now)) {
 				throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "MATCHMAKING_COOLDOWN",
 						"The list was refreshed a moment ago.", Map.of("refreshAvailableAt", available.toString()));
 			}
+			// Exclude the opponents already shown so the refreshed list offers different Summoners.
+			List<Long> currentOpponentIds = list.getEntries().stream()
+				.map(entry -> entry.getOpponent().getId())
+				.toList();
 			// the old entries are deleted before the new ones take the same positions
 			list.getEntries().clear();
 			lists.flush();
+			fill(list, now, currentOpponentIds.toArray(new Long[0]));
 		}
-		fill(list, now);
 		list.setLastRefreshAt(now);
 		if (isNew) {
 			entityManager.persist(list);
@@ -109,7 +115,8 @@ public class MatchmakingService {
 
 	/**
 	 * Attacks an opponent of the current list (MODE-10). RANKED is always instant and needs a valid defense deck
-	 * from both Summoners (MODE-08); QUICK becomes a challenge when the opponent has none (MODE-14). The entry is
+	 * from both Summoners (MODE-08); QUICK becomes a challenge when the opponent has no defense deck or has disabled
+	 * automatic defense (MODE-14, MODE-27). The entry is
 	 * linked to the battle only when it is PLAYED, so a rejected or expired challenge leaves the opponent available.
 	 */
 	@Transactional
@@ -168,12 +175,33 @@ public class MatchmakingService {
 		}
 	}
 
-	private void fill(OpponentList list, Instant now) {
+	private void fill(OpponentList list, Instant now, Long[] excludedIds) {
 		long playerId = list.getId().getPlayerId();
-		List<PlayerRepository.Candidate> candidates = list.getId().getMode() == BattleMode.RANKED
-				? rankedCandidates(playerId, now)
-				: playerRows.findQuickCandidates(playerId, now.minus(rules.quickActive()),
-						now.minus(rules.attackWindow()), rules.quickAttacksPerOpponent(), rules.listSize());
+		Long[] previouslyShown = excludedIds == null ? new Long[0] : excludedIds;
+		List<PlayerRepository.Candidate> newCandidates;
+		List<PlayerRepository.Candidate> previousCandidates = List.of();
+		if (list.getId().getMode() == BattleMode.RANKED) {
+			TrophyRange range = rankedRange(playerId, now);
+			newCandidates = rankedCandidates(playerId, now, range, previouslyShown, rules.listSize());
+			if (newCandidates.size() < rules.listSize() && previouslyShown.length > 0) {
+				previousCandidates = rankedCandidatesAmong(playerId, now, range, previouslyShown,
+						rules.listSize() - newCandidates.size());
+			}
+		} else {
+			newCandidates = previouslyShown.length == 0
+					? playerRows.findQuickCandidates(playerId, now.minus(rules.quickActive()),
+							now.minus(rules.attackWindow()), rules.quickAttacksPerOpponent(), rules.listSize())
+					: playerRows.findQuickCandidates(playerId, now.minus(rules.quickActive()),
+							now.minus(rules.attackWindow()), rules.quickAttacksPerOpponent(), previouslyShown,
+							rules.listSize());
+			if (newCandidates.size() < rules.listSize() && previouslyShown.length > 0) {
+				previousCandidates = playerRows.findQuickCandidatesAmong(playerId, now.minus(rules.quickActive()),
+						now.minus(rules.attackWindow()), rules.quickAttacksPerOpponent(), previouslyShown,
+						rules.listSize() - newCandidates.size());
+			}
+		}
+		List<PlayerRepository.Candidate> candidates = new ArrayList<>(newCandidates);
+		candidates.addAll(previousCandidates);
 		list.setGeneratedAt(now);
 		short position = 1;
 		for (PlayerRepository.Candidate candidate : candidates) {
@@ -185,23 +213,42 @@ public class MatchmakingService {
 	}
 
 	/**
-	 * MODE-12 and MODE-13: opponents within the range of the player's Orbit, never below 0; while the list is not
-	 * full the range is doubled, until it covers every Summoner.
+	 * MODE-12 and MODE-13: choose a range from all available opponents, before excluding those shown on the old
+	 * list. The range is doubled only until the list-size threshold is met or every Summoner is covered.
 	 */
-	private List<PlayerRepository.Candidate> rankedCandidates(long playerId, Instant now) {
+	private TrophyRange rankedRange(long playerId, Instant now) {
 		int trophies = playerRows.trophiesOf(playerId);
 		int highest = playerRows.maxTrophies();
 		int range = rules.trophyRanges().get(Orbit.fromTrophies(trophies).ordinal());
 		while (true) {
 			int min = Math.max(0, trophies - range);
 			int max = (int) Math.min(Integer.MAX_VALUE, (long) trophies + range);
-			List<PlayerRepository.Candidate> found = playerRows.findRankedCandidates(playerId, now, min, max,
-					now.minus(rules.attackWindow()), rules.rankedAttacksPerOpponent(), rules.listSize());
+			List<PlayerRepository.Candidate> found = rankedCandidates(playerId, now,
+					new TrophyRange(min, max), new Long[0], rules.listSize());
 			if (found.size() >= rules.listSize() || (min == 0 && max >= highest)) {
-				return found;
+				return new TrophyRange(min, max);
 			}
 			range = (int) Math.min(Integer.MAX_VALUE, (long) range * 2);
 		}
+	}
+
+	private List<PlayerRepository.Candidate> rankedCandidates(long playerId, Instant now, TrophyRange range,
+			Long[] excludedIds, int size) {
+		if (excludedIds.length == 0) {
+			return playerRows.findRankedCandidates(playerId, now, range.minTrophies(), range.maxTrophies(),
+					now.minus(rules.attackWindow()), rules.rankedAttacksPerOpponent(), size);
+		}
+		return playerRows.findRankedCandidates(playerId, now, range.minTrophies(), range.maxTrophies(),
+				now.minus(rules.attackWindow()), rules.rankedAttacksPerOpponent(), excludedIds, size);
+	}
+
+	private List<PlayerRepository.Candidate> rankedCandidatesAmong(long playerId, Instant now, TrophyRange range,
+			Long[] candidateIds, int size) {
+		return playerRows.findRankedCandidatesAmong(playerId, now, range.minTrophies(), range.maxTrophies(),
+				now.minus(rules.attackWindow()), rules.rankedAttacksPerOpponent(), candidateIds, size);
+	}
+
+	private record TrophyRange(int minTrophies, int maxTrophies) {
 	}
 
 	private Instant refreshAvailableAt(OpponentList list) {
@@ -213,9 +260,13 @@ public class MatchmakingService {
 		List<MatchmakingResponses.OpponentView> opponents = list.getEntries().stream().map(entry -> {
 			Player opponent = entry.getOpponent();
 			Long battleId = Optional.ofNullable(entry.getBattle()).map(Battle::getId).orElse(null);
+			// Trophies and orbit are read fresh: the Player entity may hold an older value because battles
+			// update the row with atomic UPDATE statements (see PlayerRepository.trophiesOf).
+			int trophies = playerRows.trophiesOf(opponent.getId());
+			String avatar = opponent.getAvatar() != null ? opponent.getAvatar().getName() : null;
 			return new MatchmakingResponses.OpponentView(entry.getId().getPosition(),
 					new BattleResponses.PlayerRef(opponent.getId(), opponent.getUsername()),
-					entry.getTrophiesAtGeneration(), Orbit.fromTrophies(entry.getTrophiesAtGeneration()),
+					entry.getTrophiesAtGeneration(), trophies, Orbit.fromTrophies(trophies), avatar,
 					battleId != null, battleId);
 		}).toList();
 		return new MatchmakingResponses.OpponentListView(list.getId().getMode(), list.getGeneratedAt(),

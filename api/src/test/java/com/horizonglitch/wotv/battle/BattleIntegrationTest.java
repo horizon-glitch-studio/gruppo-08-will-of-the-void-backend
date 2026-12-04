@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -98,6 +99,29 @@ class BattleIntegrationTest {
 		}
 		fx.authed(get("/api/v1/battles/999999999"), alice).andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.code").value("BATTLE_NOT_FOUND"));
+	}
+
+	@Test
+	void disablingAutomaticDefenseMakesFriendAttacksChallengesDespiteAValidDefenseDeck() throws Exception {
+		Cards c = fx.newCards();
+		Player alice = fx.newPlayer();
+		Player bob = fx.newPlayer();
+		long aliceDeck = fx.deck(alice, "Attack", c.strong());
+		fx.defenseDeck(bob, c.weak());
+		fx.befriend(alice, bob);
+
+		fx.authed(patch("/api/v1/users/me/settings").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"automaticDefense\":false}"), bob).andExpect(status().isOk())
+				.andExpect(jsonPath("$.automaticDefense").value(false));
+		long battleId = id(fx.friendBattle(alice, bob, aliceDeck).andExpect(status().isCreated())
+				.andExpect(jsonPath("$.status").value("PENDING")));
+
+		fx.authed(post("/api/v1/battles/" + battleId + "/reject"), bob)
+				.andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REJECTED"));
+		fx.authed(patch("/api/v1/users/me/settings").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"automaticDefense\":true}"), bob).andExpect(status().isOk());
+		fx.friendBattle(alice, bob, aliceDeck).andExpect(status().isCreated())
+				.andExpect(jsonPath("$.status").value("PLAYED"));
 	}
 
 	@Test

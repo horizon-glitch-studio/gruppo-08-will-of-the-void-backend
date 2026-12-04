@@ -56,6 +56,7 @@ CREATE TABLE "player_settings" (
   "reduce_motion" boolean NOT NULL DEFAULT false,
   "reduce_transparency" boolean NOT NULL DEFAULT false,
   "show_text_labels" boolean NOT NULL DEFAULT false,
+  "automatic_defense" boolean NOT NULL DEFAULT true,
   "updated_at" timestamptz NOT NULL DEFAULT (now()),
   FOREIGN KEY ("player_id") REFERENCES "player" ("id") ON DELETE CASCADE DEFERRABLE INITIALLY IMMEDIATE
 );
