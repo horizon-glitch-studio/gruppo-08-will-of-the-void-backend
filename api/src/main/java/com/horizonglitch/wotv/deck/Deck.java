@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
+import com.horizonglitch.wotv.card.Card;
 import com.horizonglitch.wotv.player.Player;
 
 /** A deck saved by a Summoner. Names are unique per Summoner. */
@@ -33,6 +34,10 @@ public class Deck {
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false, length = 12)
 	private DeckStatus status = DeckStatus.INCOMPLETE;
+
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "cover_card_id")
+	private Card coverCard;
 
 	@CreationTimestamp
 	@Column(name = "created_at", nullable = false, updatable = false)

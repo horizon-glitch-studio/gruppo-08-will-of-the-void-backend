@@ -1,6 +1,7 @@
 package com.horizonglitch.wotv.deck;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -123,11 +124,18 @@ class DeckIntegrationTest {
 				.andExpect(jsonPath("$.code").value("DECK_NAME_ALREADY_USED"));
 
 		authed(put("/api/v1/users/me/decks/" + deckId).contentType(MediaType.APPLICATION_JSON)
-				.content("{\"name\":\"Renamed\",\"cards\":" + deckJson(c, 3, 2) + "}"), token)
+				.content("{\"name\":\"Renamed\",\"cards\":" + deckJson(c, 3, 2) + ",\"coverCardId\":"
+						+ c.lava.get(0) + "}"), token)
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.name").value("Renamed"))
+				.andExpect(jsonPath("$.coverCardId").value(c.lava.get(0)))
 				.andExpect(jsonPath("$.status").value("INCOMPLETE"))
 				.andExpect(jsonPath("$.totalCards").value(25));
+		authed(put("/api/v1/users/me/decks/" + deckId).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"name\":\"Renamed\",\"cards\":[{\"cardId\":" + c.ice.get(0)
+						+ ",\"quantity\":1}],\"coverCardId\":" + c.lava.get(0) + "}"), token)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.coverCardId").value(nullValue()));
 		authed(get("/api/v1/users/me/decks"), token).andExpect(status().isOk())
 				.andExpect(jsonPath("$.length()").value(3));
 	}
@@ -313,5 +321,3 @@ class DeckIntegrationTest {
 				quantity);
 	}
 }
-
-
