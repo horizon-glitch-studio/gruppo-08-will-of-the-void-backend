@@ -53,6 +53,8 @@ class SocialNotificationIntegrationTest {
 		Player alice = newPlayer();
 		Player bob = newPlayer();
 		Player carol = newPlayer();
+		Short avatarId = jdbc.queryForObject("select id from avatar where name = 'avatar_07'", Short.class);
+		jdbc.update("update player set avatar_id = ? where id = ?", avatarId, alice.id);
 
 		String sent = mvc.perform(post("/api/v1/friend-requests")
 				.header("Authorization", "Bearer " + alice.token)
@@ -67,7 +69,9 @@ class SocialNotificationIntegrationTest {
 		mvc.perform(post("/api/v1/friend-requests/" + friendshipId + "/accept")
 				.header("Authorization", "Bearer " + bob.token))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.username").value(alice.name));
+				.andExpect(jsonPath("$.username").value(alice.name))
+				.andExpect(jsonPath("$.playerId").value(alice.id))
+				.andExpect(jsonPath("$.avatar").value("avatar_07"));
 		assertThat(notificationCount(alice.id, "FRIEND_REQUEST_ACCEPTED")).isEqualTo(1);
 
 		String rejected = mvc.perform(post("/api/v1/friend-requests")

@@ -27,6 +27,7 @@ public final class ProfileResponses {
 			Instant timezoneChangeAvailableAt,
 			String inviteCode,
 			String invitedBy,
+			String invitedByAvatar,
 			BattleStats stats,
 					Instant createdAt,
 		long pendingChallengesReceived) {
@@ -45,7 +46,9 @@ public final class ProfileResponses {
 	}
 
 	public record Invite(
+			Long id,
 			String username,
+			String avatar,
 			Instant registeredAt,
 			boolean emailVerified,
 			long distinctOpponents,

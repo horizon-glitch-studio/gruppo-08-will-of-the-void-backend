@@ -195,6 +195,7 @@
         "side",
         "playerId",
         "displayName",
+        "avatar",
         "deckSnapshot"
       ],
       "properties": {
@@ -208,6 +209,18 @@
         "displayName": {
           "type": "string",
           "minLength": 1
+        },
+        "avatar": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Avatar key captured when the match was played, or null for the default avatar."
         },
         "deckSnapshot": {
           "type": "object",

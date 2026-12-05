@@ -72,6 +72,7 @@ class AuthIntegrationTest {
 		register(name, name + "@example.com")
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.username").value(name))
+				.andExpect(jsonPath("$.avatar").doesNotExist())
 				.andExpect(jsonPath("$.emailVerified").value(false));
 
 		register(name.toUpperCase(), "other_" + name + "@example.com")
@@ -130,6 +131,8 @@ class AuthIntegrationTest {
 		registerWithInvite(invited, "NOPE-000000").andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.code").value("INVITE_CODE_INVALID"));
 		registerWithInvite(invited, code).andExpect(status().isCreated());
+		Short avatarId = jdbc.queryForObject("select id from avatar where name = 'avatar_03'", Short.class);
+		jdbc.update("update player set avatar_id = ? where username = ?", avatarId, invited);
 		assertThat(jdbc.queryForObject("select i.username from player p join player i on i.id = p.invited_by_id "
 				+ "where p.username = ?", String.class, invited)).isEqualTo(inviter);
 		String inviterToken = JsonPath.read(login(inviter).andReturn().getResponse().getContentAsString(), "$.accessToken");
@@ -137,6 +140,7 @@ class AuthIntegrationTest {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.length()").value(1))
 				.andExpect(jsonPath("$[0].username").value(invited))
+				.andExpect(jsonPath("$[0].avatar").value("avatar_03"))
 				.andExpect(jsonPath("$[0].registeredAt").isNotEmpty())
 				.andExpect(jsonPath("$[0].emailVerified").value(false))
 				.andExpect(jsonPath("$[0].distinctOpponents").value(0))
@@ -196,6 +200,7 @@ class AuthIntegrationTest {
 		login(name).andExpect(status().isOk())
 				.andExpect(jsonPath("$.tokenType").value("Bearer"))
 				.andExpect(jsonPath("$.player.username").value(name))
+				.andExpect(jsonPath("$.player.avatar").doesNotExist())
 				.andExpect(jsonPath("$.player.role").value("USER"))
 				.andExpect(jsonPath("$.dailyBonus.granted").value(true))
 				.andExpect(jsonPath("$.dailyBonus.amount").value(daily))

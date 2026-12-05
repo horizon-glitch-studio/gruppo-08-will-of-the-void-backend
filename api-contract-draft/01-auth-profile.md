@@ -110,6 +110,7 @@ Request:
 {
   "id": 1,
   "username": "void_walker",
+  "avatar": null,
   "email": "player@willofthevoid.com",
   "emailVerified": false
 }
@@ -146,6 +147,7 @@ Request:
   "player": {
     "id": 1,
     "username": "void_walker",
+    "avatar": null,
     "role": "USER",
     "emailVerified": false
   },
@@ -300,6 +302,7 @@ Request:
   "timezoneChangeAvailableAt": null,
   "inviteCode": "VOID-4F7K",
   "invitedBy": null,
+  "invitedByAvatar": null,
   "stats": {
     "matchesPlayed": 120,
     "wins": 70,
@@ -314,6 +317,8 @@ Request:
 Field notes:
 
 - `avatar`: key for a preset avatar (image uploads are not supported), stored as `player.avatar_id`.
+- `invitedBy`: username of the player who invited this player, or `null`.
+- `invitedByAvatar`: key for the inviter's preset avatar, or `null` if there is no inviter or they use the default avatar.
 - `league`: calculated from trophies, not stored. Stable code and player-facing name:
   - `ORBIT_1` — Brink Orbit / Orbita del Bordo — 0–199 trophies.
   - `ORBIT_2` — Drift Orbit / Orbita della Deriva — 200–499 trophies.
@@ -323,7 +328,6 @@ Field notes:
 - `protectedUntil`: `null` if the player is not protected.
 - `timezoneChangeAvailableAt`: the ISO 8601 instant when another time-zone change is allowed; `null` if the player can change it now.
 - `stats`: derived from the `battle` table (only matches with status `PLAYED`). `winRate` = `wins / matchesPlayed * 100`, rounded to one decimal place, or `0` if the player has not played. Draws count as matches played, not wins.
-- `invitedBy`: username of the player who invited this player, or `null`.
 
 Errors: 401 `TOKEN_INVALID`.
 
@@ -340,7 +344,9 @@ Returns the Summoners who registered with the current player's invite code, newe
 ```json
 [
   {
+    "id": 3,
     "username": "new_summoner",
+    "avatar": null,
     "registeredAt": "2026-11-08T16:00:00Z",
     "emailVerified": false,
     "distinctOpponents": 3,
@@ -369,8 +375,10 @@ Request (all fields are optional; send only the fields to change):
 }
 ```
 
+For `avatar`, omitting the field leaves the current avatar unchanged, `null` clears it, and a key selects that avatar. Only active avatar keys can be selected.
+
 **200 OK** response: same object as `GET /users/me`.
-Errors: 400 `VALIDATION_FAILED` (`AVATAR_INVALID` for an unknown or inactive avatar, `TIMEZONE_INVALID`), 401 `TOKEN_INVALID`, 409 `TIMEZONE_CHANGE_TOO_SOON` (time zone changed less than 30 days ago). Sending the current time zone again changes nothing and does not count as a change.
+Errors: 400 `VALIDATION_FAILED` (`AVATAR_INVALID` for an unknown or inactive avatar key, `TIMEZONE_INVALID`), 401 `TOKEN_INVALID`, 409 `TIMEZONE_CHANGE_TOO_SOON` (time zone changed less than 30 days ago). Sending the current time zone again changes nothing and does not count as a change.
 Username and email **cannot** be changed in v1.
 
 ### 2.2.1 Available avatars

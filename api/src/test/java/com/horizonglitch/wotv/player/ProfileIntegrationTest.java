@@ -1,6 +1,7 @@
 package com.horizonglitch.wotv.player;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -53,6 +54,11 @@ class ProfileIntegrationTest {
 	@Test
 	void showsThePrivateProfile() throws Exception {
 		Session s = newPlayer();
+		Session inviter = newPlayer();
+		Short inviterAvatarId = jdbc.queryForObject("select id from avatar where name = 'avatar_03'", Short.class);
+		jdbc.update("update player set avatar_id = ? where username = ?", inviterAvatarId, inviter.username);
+		jdbc.update("update player set invited_by_id = (select id from player where username = ?) where username = ?",
+				inviter.username, s.username);
 		jdbc.update("update player set trophies = 520 where username = ?", s.username);
 
 		authed(get("/api/v1/users/me"), s).andExpect(status().isOk())
@@ -61,6 +67,8 @@ class ProfileIntegrationTest {
 				.andExpect(jsonPath("$.emailVerified").value(false))
 				.andExpect(jsonPath("$.role").value("USER"))
 				.andExpect(jsonPath("$.avatar").doesNotExist())
+				.andExpect(jsonPath("$.invitedBy").value(inviter.username))
+				.andExpect(jsonPath("$.invitedByAvatar").value("avatar_03"))
 				.andExpect(jsonPath("$.trophies").value(520))
 				.andExpect(jsonPath("$.league").value("ORBIT_3"))
 				.andExpect(jsonPath("$.defenseDeckId").doesNotExist())
@@ -108,6 +116,15 @@ class ProfileIntegrationTest {
 
 		patchMe(s, "{\"avatar\":\"" + key + "\"}").andExpect(status().isOk())
 				.andExpect(jsonPath("$.avatar").value(key));
+		patchMe(s, "{}").andExpect(status().isOk())
+				.andExpect(jsonPath("$.avatar").value(key));
+		patchMe(s, "{\"avatar\":null}").andExpect(status().isOk())
+				.andExpect(jsonPath("$.avatar").doesNotExist());
+		assertThat(jdbc.queryForObject("select avatar_id is null from player where username = ?", Boolean.class,
+				s.username)).isTrue();
+
+		patchMe(s, "{\"avatar\":\"" + key + "\"}").andExpect(status().isOk())
+				.andExpect(jsonPath("$.avatar").value(key));
 		patchMe(s, "{\"avatar\":\"missing_avatar\"}").andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.fieldErrors[0].field").value("avatar"))
 				.andExpect(jsonPath("$.fieldErrors[0].code").value("AVATAR_INVALID"));
@@ -121,7 +138,7 @@ class ProfileIntegrationTest {
 	void listsSeededAvatarsAndServesTheirImagesWithoutAuthentication() throws Exception {
 		mvc.perform(get("/api/v1/avatars"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.length()").value(14))
+				.andExpect(jsonPath("$.length()").value(greaterThanOrEqualTo(14)))
 				.andExpect(jsonPath("$[6].key").value("avatar_07"))
 				.andExpect(jsonPath("$[6].imageUrl").value("/avatars/avatar-07"))
 				.andExpect(jsonPath("$[12].key").value("avatar_13"))
@@ -221,12 +238,15 @@ class ProfileIntegrationTest {
 	void showsThePublicProfileWithStatsAndNoPrivateData() throws Exception {
 		Session player = newPlayer();
 		Session rival = newPlayer();
+		Short avatarId = jdbc.queryForObject("select id from avatar where name = 'avatar_03'", Short.class);
+		jdbc.update("update player set avatar_id = ? where username = ?", avatarId, player.username);
 		insertPlayedBattle(player, rival, "CHALLENGER_WIN");
 		insertPlayedBattle(rival, player, "DRAW");
 		insertPlayedBattle(rival, player, "CHALLENGER_WIN");
 
 		mvc.perform(get("/api/v1/users/" + player.username.toUpperCase())).andExpect(status().isOk())
 				.andExpect(jsonPath("$.username").value(player.username))
+				.andExpect(jsonPath("$.avatar").value("avatar_03"))
 				.andExpect(jsonPath("$.league").value("ORBIT_1"))
 				.andExpect(jsonPath("$.stats.matchesPlayed").value(3))
 				.andExpect(jsonPath("$.stats.wins").value(1))

@@ -2,6 +2,7 @@ package com.horizonglitch.wotv.player;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import tools.jackson.databind.JsonNode;
 
 /** Request bodies of the profile routes. In PATCH requests a missing field means "do not change". */
 public final class ProfileRequests {
@@ -10,7 +11,7 @@ public final class ProfileRequests {
 	}
 
 	/** {@code avatar} is a key returned by {@code GET /api/v1/avatars}, such as {@code avatar_07}. */
-	public record UpdateProfile(String avatar, String timezone) {
+	public record UpdateProfile(JsonNode avatar, String timezone) {
 	}
 
 	public record UpdateSettings(Boolean reduceMotion, Boolean reduceTransparency, Boolean showTextLabels,

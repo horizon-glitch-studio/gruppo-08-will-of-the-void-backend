@@ -26,6 +26,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
 
 /** Profile routes of api-contract-draft/01-auth-profile.md, section 2. */
 @Service
@@ -83,7 +84,9 @@ public class ProfileService {
 		Set<Long> rewardedPlayers = Set.copyOf(shardTransactions.findInviteBonusPlayerIds(inviteeIds));
 		int requiredOpponents = properties.economy().inviteRequiredOpponents();
 		return invitees.stream().map(invitee -> new ProfileResponses.Invite(
+				invitee.getId(),
 				invitee.getUsername(),
+				avatarKey(invitee),
 				invitee.getCreatedAt(),
 				invitee.getEmailVerifiedAt() != null,
 				opponentsByPlayer.getOrDefault(invitee.getId(), 0L),
@@ -99,12 +102,18 @@ public class ProfileService {
 	public ProfileResponses.Me update(long playerId, ProfileRequests.UpdateProfile request) {
 		Player player = players.lockById(playerId).orElseThrow(ProfileService::tokenInvalid);
 
+		JsonNode requestedAvatar = request.avatar();
+		boolean updateAvatar = requestedAvatar != null;
 		Avatar avatar = null;
 		List<ApiError.FieldErrorItem> errors = new ArrayList<>();
-		if (request.avatar() != null) {
-			avatar = avatars.findByNameAndActiveTrue(request.avatar()).orElse(null);
-			if (avatar == null) {
-				errors.add(new ApiError.FieldErrorItem("avatar", "AVATAR_INVALID"));
+		if (updateAvatar && !requestedAvatar.isNull()) {
+			if (requestedAvatar.isTextual()) {
+				avatar = avatars.findByNameAndActiveTrue(requestedAvatar.textValue()).orElse(null);
+				if (avatar == null) {
+					errors.add(new ApiError.FieldErrorItem("avatar", "AVATAR_INVALID"));
+				}
+			} else {
+				errors.add(new ApiError.FieldErrorItem("avatar", "FIELD_INVALID"));
 			}
 		}
 		String requestedTimezone = TimezoneRules.normalize(request.timezone());
@@ -127,7 +136,7 @@ public class ProfileService {
 			player.setTimezone(requestedTimezone);
 			player.setTimezoneChangedAt(now);
 		}
-		if (avatar != null) {
+		if (updateAvatar) {
 			player.setAvatar(avatar);
 		}
 		return toMe(player);
@@ -220,6 +229,7 @@ public class ProfileService {
 				timezoneChangeAvailableAt(player),
 				player.getInviteCode(),
 				player.getInvitedBy() != null ? player.getInvitedBy().getUsername() : null,
+				avatarKey(player.getInvitedBy()),
 				battleStats.statsOf(player.getId()),
 							player.getCreatedAt(),
 			battleService.countPendingReceived(player.getId()));
@@ -242,7 +252,7 @@ public class ProfileService {
 	}
 
 	private static String avatarKey(Player player) {
-		return player.getAvatar() != null ? player.getAvatar().getName() : null;
+		return player != null && player.getAvatar() != null ? player.getAvatar().getName() : null;
 	}
 
 	/** The authenticated player; a deleted account behaves like an invalid token. */

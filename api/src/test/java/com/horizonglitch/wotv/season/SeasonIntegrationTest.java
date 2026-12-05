@@ -53,7 +53,9 @@ class SeasonIntegrationTest {
 	void currentSeasonAndRankedLeaderboardUseTheActiveSeasonAndOrbitFilter() throws Exception {
 		Player alice = fixtures.newPlayer();
 		Player bob = fixtures.newPlayer();
+		Short avatarId = jdbc.queryForObject("select id from avatar where name = 'avatar_07'", Short.class);
 		jdbc.update("update player set trophies = 750 where id in (?, ?)", alice.id(), bob.id());
+		jdbc.update("update player set avatar_id = ? where id = ?", avatarId, alice.id());
 		jdbc.update("""
 				insert into battle (mode, status, challenger_id, opponent_id, outcome, challenger_energy,
 				                    opponent_energy, challenger_trophies_delta, opponent_trophies_delta,
@@ -72,6 +74,8 @@ class SeasonIntegrationTest {
 				.andExpect(jsonPath("$.items[?(@.username == '%s')]".formatted(alice.name())).isNotEmpty())
 				.andExpect(jsonPath("$.items[?(@.username == '%s')]".formatted(bob.name())).isNotEmpty())
 				.andExpect(jsonPath("$.items[?(@.username == '%s')].orbit".formatted(alice.name())).value("ORBIT_3"))
+				.andExpect(jsonPath("$.items[?(@.username == '%s')].avatar".formatted(alice.name()))
+						.value("avatar_07"))
 				.andReturn().getResponse().getContentAsString();
 		List<Integer> alicePositions = JsonPath.read(leaderboard,
 				"$.items[?(@.username == '%s')].position".formatted(alice.name()));

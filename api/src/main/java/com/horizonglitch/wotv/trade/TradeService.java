@@ -373,10 +373,15 @@ public class TradeService {
 
 	private TradeResponses.TradeView view(Trade trade) {
 		return new TradeResponses.TradeView(trade.getId(), trade.getStatus(),
-				new TradeResponses.PlayerRef(trade.getProposer().getId(), trade.getProposer().getUsername()),
-				new TradeResponses.PlayerRef(trade.getRecipient().getId(), trade.getRecipient().getUsername()),
+				playerRef(trade.getProposer()),
+				playerRef(trade.getRecipient()),
 				cardsOf(trade, TradeSide.OFFER), cardsOf(trade, TradeSide.REQUEST), trade.getCreatedAt(),
 				trade.getExpiresAt(), trade.getClosedAt());
+	}
+
+	private static TradeResponses.PlayerRef playerRef(Player player) {
+		return new TradeResponses.PlayerRef(player.getId(), player.getUsername(),
+				player.getAvatar() == null ? null : player.getAvatar().getName());
 	}
 
 	private static List<TradeResponses.TradeCardView> cardsOf(Trade trade, TradeSide side) {

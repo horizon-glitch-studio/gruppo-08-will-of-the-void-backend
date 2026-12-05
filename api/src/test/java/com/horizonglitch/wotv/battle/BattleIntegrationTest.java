@@ -63,6 +63,8 @@ class BattleIntegrationTest {
 		Player alice = fx.newPlayer();
 		Player bob = fx.newPlayer();
 		Player carol = fx.newPlayer();
+		Short avatarId = jdbc.queryForObject("select id from avatar where name = 'avatar_07'", Short.class);
+		jdbc.update("update player set avatar_id = ? where id in (?, ?)", avatarId, alice.id(), bob.id());
 		long aliceDeck = fx.deck(alice, "Attack", c.strong());
 		long bobDefense = fx.defenseDeck(bob, c.weak());
 		fx.befriend(alice, bob);
@@ -70,7 +72,9 @@ class BattleIntegrationTest {
 		long battleId = wonByChallenger(fx.friendBattle(alice, bob, aliceDeck)
 				.andExpect(jsonPath("$.mode").value("FRIEND"))
 				.andExpect(jsonPath("$.challenger.username").value(alice.name()))
+				.andExpect(jsonPath("$.challenger.avatar").value("avatar_07"))
 				.andExpect(jsonPath("$.opponent.username").value(bob.name()))
+				.andExpect(jsonPath("$.opponent.avatar").value("avatar_07"))
 				.andExpect(jsonPath("$.challengerTrophiesDelta").doesNotExist())
 				.andExpect(jsonPath("$.expiresAt").doesNotExist())
 				.andExpect(jsonPath("$.playedAt").isNotEmpty())
@@ -132,6 +136,8 @@ class BattleIntegrationTest {
 		long aliceDeck = fx.deck(alice, "Attack", c.strong());
 		fx.defenseDeck(bob, c.weak());
 		fx.befriend(alice, bob);
+		Short avatarId = jdbc.queryForObject("select id from avatar where name = 'avatar_07'", Short.class);
+		jdbc.update("update player set avatar_id = ? where id = ?", avatarId, alice.id());
 		long battleId = wonByChallenger(fx.friendBattle(alice, bob, aliceDeck), 30);
 
 		String replay = body(fx.authed(get("/api/v1/battles/" + battleId + "/replay"), bob).andExpect(status().isOk())
@@ -141,7 +147,9 @@ class BattleIntegrationTest {
 				.andExpect(jsonPath("$.rules.endBonusPerCard").value(4))
 				.andExpect(jsonPath("$.players[0].side").value("A"))
 				.andExpect(jsonPath("$.players[0].displayName").value(alice.name()))
+				.andExpect(jsonPath("$.players[0].avatar").value("avatar_07"))
 				.andExpect(jsonPath("$.players[1].playerId").value((int) bob.id()))
+				.andExpect(jsonPath("$.players[1].avatar").doesNotExist())
 				.andExpect(jsonPath("$.events[0].type").value("CARD_DEPLOYED"))
 				.andExpect(jsonPath("$.result.winnerSide").value("A"))
 				.andExpect(jsonPath("$.result.endReason").value("ENERGY_THRESHOLD")));

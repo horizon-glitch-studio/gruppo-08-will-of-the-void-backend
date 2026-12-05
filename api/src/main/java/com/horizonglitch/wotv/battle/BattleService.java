@@ -410,7 +410,7 @@ public BattleResponses.BattleView view(Battle battle) {
 		battle.setOpponentEnergy(result.finalEnergy().B());
 		battle.setPlayedAt(now);
 		battle.setDecksSnapshot(json.playedSnapshot(played, challenger.getId(), challenger.getUsername(),
-				opponent.getId(), opponent.getUsername()));
+				avatarKey(challenger), opponent.getId(), opponent.getUsername(), avatarKey(opponent)));
 		if (battle.getMode() == BattleMode.RANKED) {
 			moveTrophies(battle, challenger, opponent, seasons.currentAt(now).orElse(null));
 		}
@@ -557,7 +557,11 @@ public BattleResponses.BattleView view(Battle battle) {
 	}
 
 	private static BattleResponses.PlayerRef ref(Player player) {
-		return new BattleResponses.PlayerRef(player.getId(), player.getUsername());
+		return new BattleResponses.PlayerRef(player.getId(), player.getUsername(), avatarKey(player));
+	}
+
+	private static String avatarKey(Player player) {
+		return player.getAvatar() == null ? null : player.getAvatar().getName();
 	}
 
 	private static ApiException notFound() {
