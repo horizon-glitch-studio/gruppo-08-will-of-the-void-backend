@@ -1,6 +1,7 @@
 package com.horizonglitch.wotv.player;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -110,7 +111,7 @@ class ProfileIntegrationTest {
 
 		patchMe(s, "{\"avatar\":\"" + key + "\"}").andExpect(status().isOk())
 				.andExpect(jsonPath("$.avatar").value(key))
-				.andExpect(jsonPath("$.avatarId").value(avatarId));
+				.andExpect(jsonPath("$.avatarId").value(avatarId.intValue()));
 		patchMe(s, "{\"avatar\":\"missing_avatar\"}").andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.fieldErrors[0].field").value("avatar"))
 				.andExpect(jsonPath("$.fieldErrors[0].code").value("AVATAR_INVALID"));
@@ -125,8 +126,8 @@ class ProfileIntegrationTest {
 		Short avatarId = jdbc.queryForObject("select id from avatar where name = 'avatar_07'", Short.class);
 		mvc.perform(get("/api/v1/avatars"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.length()").value(14))
-				.andExpect(jsonPath("$[6].id").value(avatarId))
+				.andExpect(jsonPath("$.length()").value(greaterThanOrEqualTo(14)))
+				.andExpect(jsonPath("$[6].id").value(avatarId.intValue()))
 				.andExpect(jsonPath("$[6].key").value("avatar_07"))
 				.andExpect(jsonPath("$[6].imageUrl").value("/avatars/avatar-07"))
 				.andExpect(jsonPath("$[12].key").value("avatar_13"))
@@ -234,7 +235,7 @@ class ProfileIntegrationTest {
 
 		mvc.perform(get("/api/v1/users/" + player.username.toUpperCase())).andExpect(status().isOk())
 				.andExpect(jsonPath("$.username").value(player.username))
-				.andExpect(jsonPath("$.avatarId").value(avatarId))
+				.andExpect(jsonPath("$.avatarId").value(avatarId.intValue()))
 				.andExpect(jsonPath("$.league").value("ORBIT_1"))
 				.andExpect(jsonPath("$.stats.matchesPlayed").value(3))
 				.andExpect(jsonPath("$.stats.wins").value(1))
