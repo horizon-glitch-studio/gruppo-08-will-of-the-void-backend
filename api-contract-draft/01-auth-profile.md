@@ -381,7 +381,7 @@ Username and email **cannot** be changed in v1.
 
 Returns active preset avatars ordered by `sort_order`. Each item has a `key` accepted by `PATCH /users/me` and a relative `imageUrl` base served by the backend, for example `{ "key": "avatar_07", "imageUrl": "/avatars/avatar-07" }`. The frontend appends a responsive width (96, 160, 240, 320 or 640) and `.webp`.
 
-### 2.3 Accessibility settings
+### 2.3 Player settings
 
 Correspond to the `player_settings` table.
 
@@ -395,9 +395,12 @@ Correspond to the `player_settings` table.
 {
   "reduceMotion": false,
   "reduceTransparency": false,
-  "showTextLabels": false
+  "showTextLabels": false,
+  "automaticDefense": true
 }
 ```
+
+`automaticDefense` is enabled by default. When disabled, Friend and Quick attacks create a challenge even if the recipient has a valid defense deck. Ranked is unaffected.
 
 Errors: 400 `VALIDATION_FAILED`, 401 `TOKEN_INVALID`.
 

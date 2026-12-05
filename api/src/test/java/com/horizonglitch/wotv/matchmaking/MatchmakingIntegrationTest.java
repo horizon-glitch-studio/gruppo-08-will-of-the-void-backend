@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -117,6 +118,69 @@ class MatchmakingIntegrationTest {
 	}
 
 	@Test
+	void rankedRefreshKeepsTheOriginalTrophyRangeWhenEnoughCandidatesAreInsideIt() throws Exception {
+		int trophies = isolatedRankedTrophies();
+		Player me = fx.newPlayer();
+		fx.setTrophies(me, trophies);
+		List<Player> previouslyShown = new ArrayList<>();
+		List<Integer> newOpponentIds = new ArrayList<>();
+		for (int i = 0; i < 5; i++) {
+			Player oldOpponent = fx.newPlayer();
+			fx.setTrophies(oldOpponent, trophies + i - 2);
+			storedDefenseDeck(oldOpponent, "VALID");
+			previouslyShown.add(oldOpponent);
+
+			Player newOpponent = fx.newPlayer();
+			fx.setTrophies(newOpponent, trophies + i - 2);
+			storedDefenseDeck(newOpponent, "VALID");
+			newOpponentIds.add((int) newOpponent.id());
+
+			Player distantOpponent = fx.newPlayer();
+			fx.setTrophies(distantOpponent, trophies + 80 + i);
+			storedDefenseDeck(distantOpponent, "VALID");
+		}
+		fx.giveList(me, "RANKED", previouslyShown.toArray(new Player[0]));
+		jdbc.update("update opponent_list set generated_at = now() - interval '6 seconds' "
+				+ "where player_id = ? and mode = 'RANKED'", me.id());
+
+		String refreshed = body(refresh(me, "RANKED").andExpect(status().isOk())
+				.andExpect(jsonPath("$.opponents.length()").value(5)));
+		List<Integer> refreshedIds = JsonPath.read(refreshed, "$.opponents[*].opponent.id");
+		assertThat(refreshedIds).containsExactlyInAnyOrderElementsOf(newOpponentIds);
+		for (int currentTrophies : JsonPath.<List<Integer>>read(refreshed, "$.opponents[*].trophies")) {
+			assertThat(currentTrophies).isBetween(trophies - 50, trophies + 50);
+		}
+	}
+
+	@Test
+	void rankedRefreshFillsOnlyMissingPositionsWithPreviouslyShownOpponents() throws Exception {
+		int trophies = isolatedRankedTrophies();
+		Player me = fx.newPlayer();
+		fx.setTrophies(me, trophies);
+		List<Player> previouslyShown = new ArrayList<>();
+		List<Integer> previouslyShownIds = new ArrayList<>();
+		for (int i = 0; i < 5; i++) {
+			Player oldOpponent = fx.newPlayer();
+			fx.setTrophies(oldOpponent, trophies + i - 2);
+			storedDefenseDeck(oldOpponent, "VALID");
+			previouslyShown.add(oldOpponent);
+			previouslyShownIds.add((int) oldOpponent.id());
+		}
+		Player onlyNewOpponent = fx.newPlayer();
+		fx.setTrophies(onlyNewOpponent, trophies + 10);
+		storedDefenseDeck(onlyNewOpponent, "VALID");
+		fx.giveList(me, "RANKED", previouslyShown.toArray(new Player[0]));
+		jdbc.update("update opponent_list set generated_at = now() - interval '6 seconds' "
+				+ "where player_id = ? and mode = 'RANKED'", me.id());
+
+		String refreshed = body(refresh(me, "RANKED").andExpect(status().isOk())
+				.andExpect(jsonPath("$.opponents.length()").value(5)));
+		List<Integer> refreshedIds = JsonPath.read(refreshed, "$.opponents[*].opponent.id");
+		assertThat(refreshedIds).contains((int) onlyNewOpponent.id());
+		assertThat(refreshedIds.stream().filter(previouslyShownIds::contains)).hasSize(4);
+	}
+
+	@Test
 	void aQuickListHoldsActiveSummonersAndRefreshHasACooldown() throws Exception {
 		Player me = fx.newPlayer();
 		List<Player> others = new ArrayList<>();
@@ -165,6 +229,8 @@ class MatchmakingIntegrationTest {
 		fx.defenseDeck(bob, c.weak());
 		fx.setTrophies(alice, 1000);
 		fx.setTrophies(bob, 1000);
+		fx.authed(patch("/api/v1/users/me/settings").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"automaticDefense\":false}"), bob).andExpect(status().isOk());
 		fx.giveList(alice, "RANKED", bob);
 
 		fx.attack(alice, carol, "RANKED", aliceDeck).andExpect(status().isConflict())
@@ -348,6 +414,54 @@ class MatchmakingIntegrationTest {
 	}
 
 	@Test
+	void disablingAutomaticDefenseMakesQuickAttacksChallengesDespiteAValidDefenseDeck() throws Exception {
+		Cards c = fx.newCards();
+		Player alice = fx.newPlayer();
+		Player bob = fx.newPlayer();
+		long aliceDeck = fx.deck(alice, "Attack", c.strong());
+		long bobDeck = fx.defenseDeck(bob, c.weak());
+		fx.giveList(alice, "QUICK", bob);
+		fx.authed(patch("/api/v1/users/me/settings").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"automaticDefense\":false}"), bob).andExpect(status().isOk());
+
+		long battleId = id(fx.attack(alice, bob, "QUICK", aliceDeck).andExpect(status().isCreated())
+				.andExpect(jsonPath("$.status").value("PENDING")));
+		fx.withDeck("/api/v1/battles/" + battleId + "/accept", bob, bobDeck)
+				.andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PLAYED"));
+	}
+
+	@Test
+	void capsUnexpiredReceivedChallengesAcrossFriendAndQuick() throws Exception {
+		Cards c = fx.newCards();
+		Player target = fx.newPlayer();
+		for (int i = 0; i < 9; i++) {
+			Player challenger = fx.newPlayer();
+			long deck = fx.deck(challenger, "Attack", c.strong());
+			fx.befriend(challenger, target);
+			fx.friendBattle(challenger, target, deck).andExpect(status().isCreated())
+					.andExpect(jsonPath("$.status").value("PENDING"));
+		}
+
+		Player quickChallenger = fx.newPlayer();
+		long quickDeck = fx.deck(quickChallenger, "Attack", c.strong());
+		fx.giveList(quickChallenger, "QUICK", target);
+		fx.attack(quickChallenger, target, "QUICK", quickDeck).andExpect(status().isCreated())
+				.andExpect(jsonPath("$.status").value("PENDING"));
+
+		Player overflowChallenger = fx.newPlayer();
+		long overflowDeck = fx.deck(overflowChallenger, "Attack", c.strong());
+		fx.befriend(overflowChallenger, target);
+		fx.friendBattle(overflowChallenger, target, overflowDeck).andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("CHALLENGE_INBOX_FULL"))
+				.andExpect(jsonPath("$.details.limit").value(10));
+
+		jdbc.update("update battle set expires_at = now() - interval '1 minute' where id = "
+				+ "(select min(id) from battle where opponent_id = ? and status = 'PENDING')", target.id());
+		fx.friendBattle(overflowChallenger, target, overflowDeck).andExpect(status().isCreated())
+				.andExpect(jsonPath("$.status").value("PENDING"));
+	}
+
+	@Test
 	void quickAllowsThreeAttacksADayOnTheSameOpponentAndRematchesAreFree() throws Exception {
 		Cards c = fx.newCards();
 		Player alice = fx.newPlayer();
@@ -416,6 +530,25 @@ class MatchmakingIntegrationTest {
 		long deckId = jdbc.queryForObject("insert into deck (player_id, name, status) values (?, 'Defense', ?) "
 				+ "returning id", Long.class, player.id(), status);
 		jdbc.update("update player set defense_deck_id = ? where id = ?", deckId, player.id());
+	}
+
+	private int isolatedRankedTrophies() {
+		List<Integer> occupiedTrophies = jdbc.queryForList("""
+				select p.trophies from player p join deck d on d.id = p.defense_deck_id
+				where p.deleted_at is null and d.status = 'VALID' and p.trophies >= 1000
+				order by p.trophies
+				""", Integer.class);
+		int candidate = 1_000_000;
+		for (int occupied : occupiedTrophies) {
+			if ((long) occupied < (long) candidate - 100) {
+				continue;
+			}
+			if ((long) occupied > (long) candidate + 100) {
+				break;
+			}
+			candidate = occupied + 101;
+		}
+		return candidate;
 	}
 
 	/** Hours left of the shield: null without one, zero or less when it has ended. */
