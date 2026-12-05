@@ -1,6 +1,7 @@
 package com.horizonglitch.wotv.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.SoftAssertions.assertSoftly;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -9,7 +10,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.horizonglitch.wotv.common.mail.EmailSender;
 import com.jayway.jsonpath.JsonPath;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -199,6 +207,53 @@ class AuthIntegrationTest {
 		assertThat(balance(name)).isEqualTo(afterRegistration + daily);
 		assertThat(jdbc.queryForObject("select last_active_at is not null from player where username = ?",
 				Boolean.class, name)).isTrue();
+	}
+
+	@Test
+	void concurrentFirstLoginsAllSucceedAndGrantTheDailyBonusOnce() throws Exception {
+		String name = uniqueName();
+		register(name, name + "@example.com").andExpect(status().isCreated());
+		Long playerId = jdbc.queryForObject("select id from player where username = ?", Long.class, name);
+
+		int concurrency = 10;
+		CountDownLatch ready = new CountDownLatch(concurrency);
+		CountDownLatch start = new CountDownLatch(1);
+		ExecutorService executor = Executors.newFixedThreadPool(concurrency);
+		List<Future<Integer>> responses = new ArrayList<>();
+		try {
+			for (int i = 0; i < concurrency; i++) {
+				responses.add(executor.submit(() -> {
+					ready.countDown();
+					if (!start.await(30, TimeUnit.SECONDS)) {
+						throw new IllegalStateException("Timed out waiting to start concurrent logins");
+					}
+					return mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+							.content("""
+									{"identifier":"%s","password":"%s"}
+									""".formatted(name, PASSWORD)))
+							.andReturn().getResponse().getStatus();
+				}));
+			}
+
+			assertThat(ready.await(30, TimeUnit.SECONDS)).isTrue();
+			start.countDown();
+
+			List<Integer> statuses = new ArrayList<>();
+			for (Future<Integer> response : responses) {
+				statuses.add(response.get(60, TimeUnit.SECONDS));
+			}
+			int dailyBonuses = jdbc.queryForObject("select count(*) from shard_transaction "
+					+ "where player_id = ? and reason = 'DAILY_BONUS'", Integer.class, playerId);
+
+			assertSoftly(softly -> {
+				softly.assertThat(statuses).containsOnly(200);
+				softly.assertThat(dailyBonuses).isEqualTo(1);
+			});
+		} finally {
+			start.countDown();
+			executor.shutdownNow();
+			assertThat(executor.awaitTermination(30, TimeUnit.SECONDS)).isTrue();
+		}
 	}
 
 	@Test

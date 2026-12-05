@@ -67,6 +67,11 @@ public class PlayerService {
 		return players.findActiveByUsername(identifier).or(() -> players.findActiveByEmail(identifier));
 	}
 
+	public Optional<PlayerRepository.LoginCredentials> findActiveCredentialsByIdentifier(String identifier) {
+		return players.findActiveCredentialsByUsername(identifier)
+				.or(() -> players.findActiveCredentialsByEmail(identifier));
+	}
+
 	public Optional<Player> findActiveByUsername(String username) {
 		return players.findActiveByUsername(username);
 	}

@@ -11,6 +11,10 @@ public interface PlayerTokenRepository extends JpaRepository<PlayerToken, Long> 
 
 	Optional<PlayerToken> findByTokenHash(String tokenHash);
 
+	@Query("select t from PlayerToken t join t.player p "
+			+ "where t.tokenHash = :tokenHash and p.deletedAt is null")
+	Optional<PlayerToken> findByTokenHashForActivePlayer(@Param("tokenHash") String tokenHash);
+
 	/** Returns 1 if this call used the token, 0 if it was already used. */
 	@Modifying(flushAutomatically = true)
 	@Query("update PlayerToken t set t.usedAt = :now where t.id = :id and t.usedAt is null")

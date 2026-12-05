@@ -89,7 +89,7 @@ public class FriendshipService {
 
 	@Transactional
 	public FriendshipResponses.Friend accept(long playerId, long friendshipId) {
-		activePlayer(playerId);
+		requireActivePlayer(playerId);
 		Friendship friendship = loadLocked(friendshipId);
 		if (!friendship.getAddressee().getId().equals(playerId)) {
 			throw forbidden();
@@ -144,6 +144,12 @@ public class FriendshipService {
 	private Player activePlayer(long id) {
 		return players.findByIdAndDeletedAtIsNull(id)
 				.orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "TOKEN_INVALID", "The account no longer exists."));
+	}
+
+	private void requireActivePlayer(long id) {
+		if (!players.existsByIdAndDeletedAtIsNull(id)) {
+			throw new ApiException(HttpStatus.UNAUTHORIZED, "TOKEN_INVALID", "The account no longer exists.");
+		}
 	}
 
 	private Friendship loadLocked(long id) {
