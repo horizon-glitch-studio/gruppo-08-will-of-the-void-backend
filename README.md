@@ -70,3 +70,5 @@ The `maven` service of `compose.yaml` holds JDK 25 and runs the Maven wrapper on
 ### Environment variables
 
 `APP_FRONTEND_URL` is the base URL of the React app and must include its `/play` path. It defaults to `http://localhost:5173/play`; in production, set it to `https://<domain>/play` so verification and password reset links open the correct routes.
+
+Set both `BREVO_API_KEY` and `MAIL_FROM` to send verification and password-reset emails through Brevo. `MAIL_FROM` must be a sender address verified in Brevo. If neither variable is set, the API logs email links for local development; setting only one prevents the API from starting.
