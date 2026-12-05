@@ -136,6 +136,7 @@ class BattleViewerLogTest {
 		player.put("side", side);
 		player.put("playerId", playerId);
 		player.put("displayName", displayName);
+		player.put("avatar", null);
 		player.put("deckSnapshot", Map.of("shuffleApplied", true, "cards", deck));
 		return player;
 	}
