@@ -8,7 +8,7 @@ public final class AuthResponses {
 	private AuthResponses() {
 	}
 
-	public record Registered(Long id, String username, String email, boolean emailVerified) {
+	public record Registered(Long id, String username, Short avatarId, String email, boolean emailVerified) {
 	}
 
 	public record Tokens(String tokenType, String accessToken, long accessTokenExpiresIn, String refreshToken,
@@ -22,7 +22,7 @@ public final class AuthResponses {
 	public record DailyBonuses(Bonus dailyBonus, Bonus comebackBonus) {
 	}
 
-	public record PlayerSummary(Long id, String username, PlayerRole role, boolean emailVerified) {
+	public record PlayerSummary(Long id, String username, Short avatarId, PlayerRole role, boolean emailVerified) {
 	}
 
 	public record Bonus(boolean granted, int amount) {

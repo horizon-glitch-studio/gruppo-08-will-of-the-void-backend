@@ -18,6 +18,8 @@ public interface SeasonRepository extends JpaRepository<Season, Integer> {
 
 		String getAvatar();
 
+		Short getAvatarId();
+
 		Integer getTrophies();
 
 		Long getPosition();
@@ -25,7 +27,8 @@ public interface SeasonRepository extends JpaRepository<Season, Integer> {
 
 	/** RANK-12 to RANK-14: eligible active-season Summoners, ordered by Trophies with shared positions. */
 	@Query(value = """
-			SELECT p.id AS "playerId", p.username AS "username", a.name AS "avatar", p.trophies AS "trophies",
+			SELECT p.id AS "playerId", p.username AS "username", a.name AS "avatar", a.id AS "avatarId",
+			       p.trophies AS "trophies",
 			       rank() OVER (ORDER BY p.trophies DESC) AS "position"
 			FROM player p LEFT JOIN avatar a ON a.id = p.avatar_id
 			WHERE p.deleted_at IS NULL AND EXISTS (

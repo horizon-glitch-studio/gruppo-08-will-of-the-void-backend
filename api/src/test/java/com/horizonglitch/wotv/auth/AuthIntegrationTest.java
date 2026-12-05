@@ -72,6 +72,7 @@ class AuthIntegrationTest {
 		register(name, name + "@example.com")
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.username").value(name))
+				.andExpect(jsonPath("$.avatarId").doesNotExist())
 				.andExpect(jsonPath("$.emailVerified").value(false));
 
 		register(name.toUpperCase(), "other_" + name + "@example.com")
@@ -196,6 +197,7 @@ class AuthIntegrationTest {
 		login(name).andExpect(status().isOk())
 				.andExpect(jsonPath("$.tokenType").value("Bearer"))
 				.andExpect(jsonPath("$.player.username").value(name))
+				.andExpect(jsonPath("$.player.avatarId").doesNotExist())
 				.andExpect(jsonPath("$.player.role").value("USER"))
 				.andExpect(jsonPath("$.dailyBonus.granted").value(true))
 				.andExpect(jsonPath("$.dailyBonus.amount").value(daily))

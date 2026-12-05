@@ -60,10 +60,12 @@ class MatchmakingIntegrationTest {
 		int trophies = ThreadLocalRandom.current().nextInt(10_000_000, 2_000_000_000);
 		Player me = fx.newPlayer();
 		fx.setTrophies(me, trophies);
+		Short avatarId = jdbc.queryForObject("select id from avatar where name = 'avatar_07'", Short.class);
 		List<Integer> expected = new ArrayList<>();
 		for (int i = 0; i < 5; i++) {
 			Player opponent = fx.newPlayer();
 			fx.setTrophies(opponent, trophies + 10 * i - 20);
+			jdbc.update("update player set avatar_id = ? where id = ?", avatarId, opponent.id());
 			storedDefenseDeck(opponent, "VALID");
 			expected.add((int) opponent.id());
 		}
@@ -84,6 +86,7 @@ class MatchmakingIntegrationTest {
 				.andExpect(jsonPath("$.opponents.length()").value(5))
 				.andExpect(jsonPath("$.opponents[0].position").value(1))
 				.andExpect(jsonPath("$.opponents[0].attacked").value(false))
+				.andExpect(jsonPath("$.opponents[0].opponent.avatarId").value(avatarId))
 				.andExpect(jsonPath("$.opponents[0].orbit").value("ORBIT_4")));
 		List<Integer> ids = JsonPath.read(first, "$.opponents[*].opponent.id");
 		assertThat(ids).containsExactlyInAnyOrderElementsOf(expected);

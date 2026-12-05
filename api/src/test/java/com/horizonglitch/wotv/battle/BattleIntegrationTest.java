@@ -62,6 +62,8 @@ class BattleIntegrationTest {
 		Player alice = fx.newPlayer();
 		Player bob = fx.newPlayer();
 		Player carol = fx.newPlayer();
+		Short avatarId = jdbc.queryForObject("select id from avatar where name = 'avatar_07'", Short.class);
+		jdbc.update("update player set avatar_id = ? where id in (?, ?)", avatarId, alice.id(), bob.id());
 		long aliceDeck = fx.deck(alice, "Attack", c.strong());
 		long bobDefense = fx.defenseDeck(bob, c.weak());
 		fx.befriend(alice, bob);
@@ -69,7 +71,9 @@ class BattleIntegrationTest {
 		long battleId = wonByChallenger(fx.friendBattle(alice, bob, aliceDeck)
 				.andExpect(jsonPath("$.mode").value("FRIEND"))
 				.andExpect(jsonPath("$.challenger.username").value(alice.name()))
+				.andExpect(jsonPath("$.challenger.avatarId").value(avatarId))
 				.andExpect(jsonPath("$.opponent.username").value(bob.name()))
+				.andExpect(jsonPath("$.opponent.avatarId").value(avatarId))
 				.andExpect(jsonPath("$.challengerTrophiesDelta").doesNotExist())
 				.andExpect(jsonPath("$.expiresAt").doesNotExist())
 				.andExpect(jsonPath("$.playedAt").isNotEmpty())

@@ -24,7 +24,7 @@ Create:
 }
 ```
 
-Proposed response: trade with `id`, `status`, `proposer`, `recipient`, `offeredCards`, `requestedCards`, `createdAt`, `expiresAt`, and `closedAt`. Acceptance transfers cards atomically and recalculates both players' deck status. The server rechecks ownership and quantity at acceptance with a lock; non-tradable cards (Wanderers) are not allowed. The recipient cannot accept after expiration.
+Proposed response: trade with `id`, `status`, `proposer`, `recipient`, `offeredCards`, `requestedCards`, `createdAt`, `expiresAt`, and `closedAt`. Each `proposer` and `recipient` contains the player's `id`, `username`, and nullable `avatarId`. Acceptance transfers cards atomically and recalculates both players' deck status. The server rechecks ownership and quantity at acceptance with a lock; non-tradable cards (Wanderers) are not allowed. The recipient cannot accept after expiration.
 
 Proposed specific errors:
 

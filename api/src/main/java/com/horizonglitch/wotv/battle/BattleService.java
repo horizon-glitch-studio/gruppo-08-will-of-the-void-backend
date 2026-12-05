@@ -545,7 +545,8 @@ public BattleResponses.BattleView view(Battle battle) {
 	}
 
 	private static BattleResponses.PlayerRef ref(Player player) {
-		return new BattleResponses.PlayerRef(player.getId(), player.getUsername());
+		return new BattleResponses.PlayerRef(player.getId(), player.getUsername(),
+				player.getAvatar() == null ? null : player.getAvatar().getId());
 	}
 
 	private static ApiException notFound() {

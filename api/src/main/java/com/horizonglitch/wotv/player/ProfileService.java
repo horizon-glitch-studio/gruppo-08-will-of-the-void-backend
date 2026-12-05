@@ -83,7 +83,9 @@ public class ProfileService {
 		Set<Long> rewardedPlayers = Set.copyOf(shardTransactions.findInviteBonusPlayerIds(inviteeIds));
 		int requiredOpponents = properties.economy().inviteRequiredOpponents();
 		return invitees.stream().map(invitee -> new ProfileResponses.Invite(
+				invitee.getId(),
 				invitee.getUsername(),
+				avatarId(invitee),
 				invitee.getCreatedAt(),
 				invitee.getEmailVerifiedAt() != null,
 				opponentsByPlayer.getOrDefault(invitee.getId(), 0L),
@@ -194,7 +196,7 @@ public class ProfileService {
 		Player player = players.findActiveByUsername(username)
 				.orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "PLAYER_NOT_FOUND",
 						"The player does not exist."));
-		return new ProfileResponses.Public(player.getId(), player.getUsername(), avatarKey(player),
+		return new ProfileResponses.Public(player.getId(), player.getUsername(), avatarKey(player), avatarId(player),
 				player.getTrophies(), Orbit.fromTrophies(player.getTrophies()), battleStats.statsOf(player.getId()),
 							player.getCreatedAt(),
 			battleService.countPendingReceived(player.getId()));
@@ -208,6 +210,7 @@ public class ProfileService {
 				player.getEmailVerifiedAt() != null,
 				player.getRole(),
 				avatarKey(player),
+				avatarId(player),
 				player.getShardBalance(),
 				player.getTrophies(),
 				Orbit.fromTrophies(player.getTrophies()),
@@ -240,6 +243,10 @@ public class ProfileService {
 
 	private static String avatarKey(Player player) {
 		return player.getAvatar() != null ? player.getAvatar().getName() : null;
+	}
+
+	private static Short avatarId(Player player) {
+		return player.getAvatar() != null ? player.getAvatar().getId() : null;
 	}
 
 	/** The authenticated player; a deleted account behaves like an invalid token. */

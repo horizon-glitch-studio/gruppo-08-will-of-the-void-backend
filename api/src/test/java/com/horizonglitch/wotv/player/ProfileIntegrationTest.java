@@ -61,6 +61,7 @@ class ProfileIntegrationTest {
 				.andExpect(jsonPath("$.emailVerified").value(false))
 				.andExpect(jsonPath("$.role").value("USER"))
 				.andExpect(jsonPath("$.avatar").doesNotExist())
+				.andExpect(jsonPath("$.avatarId").doesNotExist())
 				.andExpect(jsonPath("$.trophies").value(520))
 				.andExpect(jsonPath("$.league").value("ORBIT_3"))
 				.andExpect(jsonPath("$.defenseDeckId").doesNotExist())
@@ -105,9 +106,11 @@ class ProfileIntegrationTest {
 		String key = "av_" + s.username;
 		jdbc.update("insert into avatar (name, image_url, sort_order) values (?, '/avatars/test.webp', "
 				+ "(select coalesce(max(sort_order), 0) + 1 from avatar))", key);
+		Short avatarId = jdbc.queryForObject("select id from avatar where name = ?", Short.class, key);
 
 		patchMe(s, "{\"avatar\":\"" + key + "\"}").andExpect(status().isOk())
-				.andExpect(jsonPath("$.avatar").value(key));
+				.andExpect(jsonPath("$.avatar").value(key))
+				.andExpect(jsonPath("$.avatarId").value(avatarId));
 		patchMe(s, "{\"avatar\":\"missing_avatar\"}").andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.fieldErrors[0].field").value("avatar"))
 				.andExpect(jsonPath("$.fieldErrors[0].code").value("AVATAR_INVALID"));
@@ -119,9 +122,11 @@ class ProfileIntegrationTest {
 
 	@Test
 	void listsSeededAvatarsAndServesTheirImagesWithoutAuthentication() throws Exception {
+		Short avatarId = jdbc.queryForObject("select id from avatar where name = 'avatar_07'", Short.class);
 		mvc.perform(get("/api/v1/avatars"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.length()").value(14))
+				.andExpect(jsonPath("$[6].id").value(avatarId))
 				.andExpect(jsonPath("$[6].key").value("avatar_07"))
 				.andExpect(jsonPath("$[6].imageUrl").value("/avatars/avatar-07"))
 				.andExpect(jsonPath("$[12].key").value("avatar_13"))
@@ -218,12 +223,15 @@ class ProfileIntegrationTest {
 	void showsThePublicProfileWithStatsAndNoPrivateData() throws Exception {
 		Session player = newPlayer();
 		Session rival = newPlayer();
+		Short avatarId = jdbc.queryForObject("select id from avatar where name = 'avatar_03'", Short.class);
+		jdbc.update("update player set avatar_id = ? where username = ?", avatarId, player.username);
 		insertPlayedBattle(player, rival, "CHALLENGER_WIN");
 		insertPlayedBattle(rival, player, "DRAW");
 		insertPlayedBattle(rival, player, "CHALLENGER_WIN");
 
 		mvc.perform(get("/api/v1/users/" + player.username.toUpperCase())).andExpect(status().isOk())
 				.andExpect(jsonPath("$.username").value(player.username))
+				.andExpect(jsonPath("$.avatarId").value(avatarId))
 				.andExpect(jsonPath("$.league").value("ORBIT_1"))
 				.andExpect(jsonPath("$.stats.matchesPlayed").value(3))
 				.andExpect(jsonPath("$.stats.wins").value(1))

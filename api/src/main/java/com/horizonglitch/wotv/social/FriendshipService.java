@@ -161,7 +161,8 @@ public class FriendshipService {
 		Player other = friendship.getRequester().getId() == viewerId
 				? friendship.getAddressee() : friendship.getRequester();
 		return new FriendshipResponses.Friend(friendship.getId(), other.getId(), other.getUsername(),
-				other.getAvatar() == null ? null : other.getAvatar().getName(), other.getTrophies(),
+				other.getAvatar() == null ? null : other.getAvatar().getName(),
+				other.getAvatar() == null ? null : other.getAvatar().getId(), other.getTrophies(),
 				friendship.getAcceptedAt());
 	}
 
@@ -169,7 +170,8 @@ public class FriendshipService {
 		boolean outgoing = friendship.getRequester().getId() == viewerId;
 		Player other = outgoing ? friendship.getAddressee() : friendship.getRequester();
 		return new FriendshipResponses.Request(friendship.getId(), other.getId(), other.getUsername(),
-				other.getAvatar() == null ? null : other.getAvatar().getName(), friendship.getCreatedAt(),
+				other.getAvatar() == null ? null : other.getAvatar().getName(),
+				other.getAvatar() == null ? null : other.getAvatar().getId(), friendship.getCreatedAt(),
 				outgoing ? "outgoing" : "incoming");
 	}
 

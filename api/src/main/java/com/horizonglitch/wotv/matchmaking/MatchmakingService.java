@@ -214,7 +214,8 @@ public class MatchmakingService {
 			Player opponent = entry.getOpponent();
 			Long battleId = Optional.ofNullable(entry.getBattle()).map(Battle::getId).orElse(null);
 			return new MatchmakingResponses.OpponentView(entry.getId().getPosition(),
-					new BattleResponses.PlayerRef(opponent.getId(), opponent.getUsername()),
+					new BattleResponses.PlayerRef(opponent.getId(), opponent.getUsername(),
+							opponent.getAvatar() == null ? null : opponent.getAvatar().getId()),
 					entry.getTrophiesAtGeneration(), Orbit.fromTrophies(entry.getTrophiesAtGeneration()),
 					battleId != null, battleId);
 		}).toList();

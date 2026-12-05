@@ -10,7 +10,7 @@ public final class TradeResponses {
 	private TradeResponses() {
 	}
 
-	public record PlayerRef(Long id, String username) {
+	public record PlayerRef(Long id, String username, Short avatarId) {
 	}
 
 	public record TradeCardView(CatalogResponses.CardView card, int quantity) {
