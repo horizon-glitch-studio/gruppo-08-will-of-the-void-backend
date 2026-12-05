@@ -35,3 +35,6 @@ apply_edits*.sh
 *.edit.tmp
 *.temp
 *.bak
+
+#Load Tests
+load-tests/results/

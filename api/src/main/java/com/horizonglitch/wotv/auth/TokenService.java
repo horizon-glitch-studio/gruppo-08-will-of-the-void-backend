@@ -87,10 +87,9 @@ public class TokenService {
 			return Optional.empty();
 		}
 		Instant now = clock.instant();
-		return tokens.findByTokenHash(hash(raw))
+		return tokens.findByTokenHashForActivePlayer(hash(raw))
 				.filter(t -> t.getType() == type)
 				.filter(t -> t.getUsedAt() == null && t.getExpiresAt().isAfter(now))
-				.filter(t -> t.getPlayer().getDeletedAt() == null)
 				.filter(t -> tokens.markUsed(t.getId(), now) == 1);
 	}
 

@@ -6,9 +6,20 @@ services:
     image: wotv-k6:latest
     container_name: wotv_k6
     environment:
-      # URL del backend. Modifica in base a come esegui il backend:
-      # - Backend su localhost dell'host (Docker Desktop Windows):
-      #   http://host.docker.internal:8080
-      # - Backend nello stesso network Docker Compose (vedi README):
-      #   http://backend:8080
-      - BASE_URL=http://host.docker.internal:8080
+      - BASE_URL=${BASE_URL:-http://host.docker.internal:8080}
+      - SCENARIO=${SCENARIO:-realistic}
+      - POOL=${POOL:-300}
+      - RATE_SCALE=${RATE_SCALE:-1}
+      - LEVELS=${LEVELS:-}
+      - PLATEAU=${PLATEAU:-30}
+      - RATE_UNIT=${RATE_UNIT:-1}
+      - SETUP_TIMEOUT=${SETUP_TIMEOUT:-300s}
+      - DEFENSE=${DEFENSE:-0}
+      - ABORT=${ABORT:-1}
+      - RUN_LABEL=${RUN_LABEL:-}
+      - RUN_DIR=${RUN_DIR:-}
+      - RESULTS_DIR=/results
+    volumes:
+      - ./k6/wotv-load-test.js:/scripts/wotv-load-test.js:ro
+      - ./results:/results
+    command: ["run", "/scripts/wotv-load-test.js"]

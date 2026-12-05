@@ -18,15 +18,31 @@ public interface PlayerRepository extends JpaRepository<Player, Long> {
 	@Query("select p from Player p where lower(p.email) = lower(:email) and p.deletedAt is null")
 	Optional<Player> findActiveByEmail(@Param("email") String email);
 
+	@Query("select p.id as id, p.passwordHash as passwordHash from Player p "
+			+ "where lower(p.username) = lower(:username) and p.deletedAt is null")
+	Optional<LoginCredentials> findActiveCredentialsByUsername(@Param("username") String username);
+
+	@Query("select p.id as id, p.passwordHash as passwordHash from Player p "
+			+ "where lower(p.email) = lower(:email) and p.deletedAt is null")
+	Optional<LoginCredentials> findActiveCredentialsByEmail(@Param("email") String email);
+
 	/** The id only, so the row can then be locked and read fresh. */
 	@Query("select p.id from Player p where lower(p.username) = lower(:username) and p.deletedAt is null")
 	Optional<Long> findActiveIdByUsername(@Param("username") String username);
+
+	interface LoginCredentials {
+		Long getId();
+
+		String getPasswordHash();
+	}
 
 	Optional<Player> findByInviteCodeAndDeletedAtIsNull(String inviteCode);
 
 	List<Player> findByInvitedBy_IdOrderByCreatedAtDesc(Long inviterId);
 
 	Optional<Player> findByIdAndDeletedAtIsNull(Long id);
+
+	boolean existsByIdAndDeletedAtIsNull(Long id);
 
 	@Query("select count(p) > 0 from Player p where lower(p.username) = lower(:username)")
 	boolean existsByUsernameIgnoringCase(@Param("username") String username);

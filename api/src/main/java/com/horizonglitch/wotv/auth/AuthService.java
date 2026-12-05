@@ -13,6 +13,7 @@ import com.horizonglitch.wotv.deck.DeckService;
 import com.horizonglitch.wotv.pack.PackGuaranteeService;
 import com.horizonglitch.wotv.player.PlayerActivityService;
 import com.horizonglitch.wotv.player.Player;
+import com.horizonglitch.wotv.player.PlayerRepository;
 import com.horizonglitch.wotv.player.PlayerService;
 import com.horizonglitch.wotv.shard.LoginBonuses;
 import com.horizonglitch.wotv.shard.ShardService;
@@ -112,7 +113,8 @@ public class AuthService {
 	/** Same answer for an unknown identifier and a wrong password, and a similar response time. */
 	@Transactional
 	public AuthResponses.Login login(AuthRequests.Login request) {
-		Player found = playerService.findActiveByIdentifier(request.identifier().trim()).orElse(null);
+		PlayerRepository.LoginCredentials found = playerService
+				.findActiveCredentialsByIdentifier(request.identifier().trim()).orElse(null);
 		String hash = found != null ? found.getPasswordHash() : dummyHash;
 		boolean matches = passwordEncoder.matches(request.password(), hash);
 		if (found == null || !matches) {
