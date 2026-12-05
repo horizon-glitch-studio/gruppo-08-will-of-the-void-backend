@@ -116,6 +116,15 @@ class ProfileIntegrationTest {
 
 		patchMe(s, "{\"avatar\":\"" + key + "\"}").andExpect(status().isOk())
 				.andExpect(jsonPath("$.avatar").value(key));
+		patchMe(s, "{}").andExpect(status().isOk())
+				.andExpect(jsonPath("$.avatar").value(key));
+		patchMe(s, "{\"avatar\":null}").andExpect(status().isOk())
+				.andExpect(jsonPath("$.avatar").doesNotExist());
+		assertThat(jdbc.queryForObject("select avatar_id is null from player where username = ?", Boolean.class,
+				s.username)).isTrue();
+
+		patchMe(s, "{\"avatar\":\"" + key + "\"}").andExpect(status().isOk())
+				.andExpect(jsonPath("$.avatar").value(key));
 		patchMe(s, "{\"avatar\":\"missing_avatar\"}").andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.fieldErrors[0].field").value("avatar"))
 				.andExpect(jsonPath("$.fieldErrors[0].code").value("AVATAR_INVALID"));

@@ -375,8 +375,10 @@ Request (all fields are optional; send only the fields to change):
 }
 ```
 
+For `avatar`, omitting the field leaves the current avatar unchanged, `null` clears it, and a key selects that avatar. Only active avatar keys can be selected.
+
 **200 OK** response: same object as `GET /users/me`.
-Errors: 400 `VALIDATION_FAILED` (`AVATAR_INVALID` for an unknown or inactive avatar, `TIMEZONE_INVALID`), 401 `TOKEN_INVALID`, 409 `TIMEZONE_CHANGE_TOO_SOON` (time zone changed less than 30 days ago). Sending the current time zone again changes nothing and does not count as a change.
+Errors: 400 `VALIDATION_FAILED` (`AVATAR_INVALID` for an unknown or inactive avatar key, `TIMEZONE_INVALID`), 401 `TOKEN_INVALID`, 409 `TIMEZONE_CHANGE_TOO_SOON` (time zone changed less than 30 days ago). Sending the current time zone again changes nothing and does not count as a change.
 Username and email **cannot** be changed in v1.
 
 ### 2.2.1 Available avatars

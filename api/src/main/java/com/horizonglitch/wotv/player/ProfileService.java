@@ -26,6 +26,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
 
 /** Profile routes of api-contract-draft/01-auth-profile.md, section 2. */
 @Service
@@ -101,12 +102,18 @@ public class ProfileService {
 	public ProfileResponses.Me update(long playerId, ProfileRequests.UpdateProfile request) {
 		Player player = players.lockById(playerId).orElseThrow(ProfileService::tokenInvalid);
 
+		JsonNode requestedAvatar = request.avatar();
+		boolean updateAvatar = requestedAvatar != null;
 		Avatar avatar = null;
 		List<ApiError.FieldErrorItem> errors = new ArrayList<>();
-		if (request.avatar() != null) {
-			avatar = avatars.findByNameAndActiveTrue(request.avatar()).orElse(null);
-			if (avatar == null) {
-				errors.add(new ApiError.FieldErrorItem("avatar", "AVATAR_INVALID"));
+		if (updateAvatar && !requestedAvatar.isNull()) {
+			if (requestedAvatar.isTextual()) {
+				avatar = avatars.findByNameAndActiveTrue(requestedAvatar.textValue()).orElse(null);
+				if (avatar == null) {
+					errors.add(new ApiError.FieldErrorItem("avatar", "AVATAR_INVALID"));
+				}
+			} else {
+				errors.add(new ApiError.FieldErrorItem("avatar", "FIELD_INVALID"));
 			}
 		}
 		String requestedTimezone = TimezoneRules.normalize(request.timezone());
@@ -129,7 +136,7 @@ public class ProfileService {
 			player.setTimezone(requestedTimezone);
 			player.setTimezoneChangedAt(now);
 		}
-		if (avatar != null) {
+		if (updateAvatar) {
 			player.setAvatar(avatar);
 		}
 		return toMe(player);
