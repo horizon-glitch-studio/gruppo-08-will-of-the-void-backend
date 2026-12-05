@@ -15,6 +15,7 @@ import com.horizonglitch.wotv.notification.NotificationService;
 import com.horizonglitch.wotv.notification.NotificationType;
 import com.horizonglitch.wotv.player.Player;
 import com.horizonglitch.wotv.player.PlayerRepository;
+import com.horizonglitch.wotv.player.PlayerSettingsRepository;
 import com.horizonglitch.wotv.player.PlayerService;
 import com.horizonglitch.wotv.season.Orbit;
 import com.horizonglitch.wotv.season.Season;
@@ -36,9 +37,10 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Battles of rules/game-modes.md and rules/match.md. A battle is played at once against the opponent's valid
- * defense deck (MODE-03); otherwise it becomes a challenge the opponent accepts with one of their decks (MODE-04,
- * MODE-05). The match is simulated by the engine from the two decks and a seed generated here: the client never
+ * Battles of rules/game-modes.md and rules/match.md. Friend and Quick battles are played at once against the
+ * opponent's valid defense deck when automatic defense is enabled (MODE-03); otherwise they become a challenge the
+ * opponent accepts with one of their decks (MODE-04, MODE-05). The match is simulated by the engine from the two decks
+ * and a seed generated here: the client never
  * sends seed, outcome, Energy or trophies.
  *
  * <p>Every method that plays a battle or creates a challenge holds the lock on both players' rows, taken in id
@@ -56,6 +58,7 @@ public class BattleService {
 	private final SeasonService seasons;
 	private final ShardService shards;
 	private final PlayerRepository playerRows;
+	private final PlayerSettingsRepository playerSettings;
 	private final DeckService decks;
 	private final FriendshipRepository friendships;
 	private final NotificationService notifications;
@@ -68,7 +71,7 @@ public class BattleService {
 
 	public BattleService(BattleRepository battles, BattleLogRepository logs, OpponentListEntryRepository listEntries,
 			PlayerService players, SeasonService seasons, ShardService shards, PlayerRepository playerRows, DeckService decks,
-			FriendshipRepository friendships,
+			PlayerSettingsRepository playerSettings, FriendshipRepository friendships,
 			NotificationService notifications, MatchSimulator simulator, BattleJson json, RandomGenerator random,
 			AppProperties properties, Clock clock) {
 		this.battles = battles;
@@ -78,6 +81,7 @@ public class BattleService {
 		this.seasons = seasons;
 		this.shards = shards;
 		this.playerRows = playerRows;
+		this.playerSettings = playerSettings;
 		this.decks = decks;
 		this.friendships = friendships;
 		this.notifications = notifications;
@@ -152,11 +156,13 @@ public class BattleService {
 		return challengerId < opponentId ? new Locked(first, second) : new Locked(second, first);
 	}
 
-	/** Played at once against the opponent's valid defense deck; a challenge without one (MODE-03, MODE-04). */
+	/** Played against a valid defense deck unless the opponent has disabled automatic defense (MODE-03, MODE-04). */
 	@Transactional(propagation = Propagation.MANDATORY)
 	public Battle startInstantOrChallenge(Locked locked, BattleMode mode, Deck challengerDeck, Battle rematchOf) {
 		Optional<Deck> defense = decks.validDefenseDeck(locked.opponent());
-		if (defense.isPresent()) {
+		boolean automaticDefense = playerSettings.findById(locked.opponent().getId())
+				.orElseThrow().isAutomaticDefense();
+		if (defense.isPresent() && automaticDefense) {
 			return playInstant(locked, mode, challengerDeck, defense.get(), rematchOf);
 		}
 		return createChallenge(locked, mode, challengerDeck, rematchOf);
@@ -191,6 +197,12 @@ public class BattleService {
 			expire(pending);
 			battles.flush();
 		});
+		long pendingReceived = battles.countUnexpiredPendingReceived(opponentId, now);
+		if (pendingReceived >= matchmaking.maxPendingChallengesReceived()) {
+			throw new ApiException(HttpStatus.CONFLICT, "CHALLENGE_INBOX_FULL",
+					"The opponent has reached the limit of pending challenges.",
+					Map.of("limit", matchmaking.maxPendingChallengesReceived()));
+		}
 
 		Battle battle = new Battle();
 		battle.setMode(mode);

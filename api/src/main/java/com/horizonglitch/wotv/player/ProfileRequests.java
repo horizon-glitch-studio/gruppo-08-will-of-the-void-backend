@@ -13,7 +13,8 @@ public final class ProfileRequests {
 	public record UpdateProfile(String avatar, String timezone) {
 	}
 
-	public record UpdateSettings(Boolean reduceMotion, Boolean reduceTransparency, Boolean showTextLabels) {
+	public record UpdateSettings(Boolean reduceMotion, Boolean reduceTransparency, Boolean showTextLabels,
+			Boolean automaticDefense) {
 	}
 
 	public record ChangePassword(

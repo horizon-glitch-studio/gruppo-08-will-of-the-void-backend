@@ -97,6 +97,11 @@ public interface BattleRepository extends JpaRepository<Battle, Long>, JpaSpecif
 		+ "and b.opponent.id = :playerId")
 	long countPendingReceived(@Param("playerId") Long playerId);
 
+	/** Counts unexpired pending challenges received by the player. */
+	@Query("select count(b) from Battle b where b.status = com.horizonglitch.wotv.battle.BattleStatus.PENDING "
+			+ "and b.opponent.id = :playerId and b.expiresAt > :now")
+	long countUnexpiredPendingReceived(@Param("playerId") Long playerId, @Param("now") Instant now);
+
 	/**
 	 * Attacks of a player on the same opponent in one mode since {@code since} (MODE-16, MODE-17). Rematches are
 	 * not attacks from a list and are not counted (MODE-23).

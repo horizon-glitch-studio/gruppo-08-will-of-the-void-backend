@@ -57,10 +57,12 @@ public final class ProfileResponses {
 			boolean bonusReceived) {
 	}
 
-	public record Settings(boolean reduceMotion, boolean reduceTransparency, boolean showTextLabels) {
+	public record Settings(boolean reduceMotion, boolean reduceTransparency, boolean showTextLabels,
+			boolean automaticDefense) {
 
 		static Settings of(PlayerSettings settings) {
-			return new Settings(settings.isReduceMotion(), settings.isReduceTransparency(), settings.isShowTextLabels());
+			return new Settings(settings.isReduceMotion(), settings.isReduceTransparency(), settings.isShowTextLabels(),
+					settings.isAutomaticDefense());
 		}
 	}
 }

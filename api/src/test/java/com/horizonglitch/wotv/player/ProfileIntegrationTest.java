@@ -143,15 +143,18 @@ class ProfileIntegrationTest {
 		authed(get("/api/v1/users/me/settings"), s).andExpect(status().isOk())
 				.andExpect(jsonPath("$.reduceMotion").value(false))
 				.andExpect(jsonPath("$.reduceTransparency").value(false))
-				.andExpect(jsonPath("$.showTextLabels").value(false));
+				.andExpect(jsonPath("$.showTextLabels").value(false))
+				.andExpect(jsonPath("$.automaticDefense").value(true));
 
 		authed(patch("/api/v1/users/me/settings").contentType(MediaType.APPLICATION_JSON)
-				.content("{\"reduceMotion\":true}"), s).andExpect(status().isOk())
+				.content("{\"reduceMotion\":true,\"automaticDefense\":false}"), s).andExpect(status().isOk())
 				.andExpect(jsonPath("$.reduceMotion").value(true))
+				.andExpect(jsonPath("$.automaticDefense").value(false))
 				.andExpect(jsonPath("$.showTextLabels").value(false));
 		authed(patch("/api/v1/users/me/settings").contentType(MediaType.APPLICATION_JSON)
 				.content("{\"showTextLabels\":true}"), s).andExpect(status().isOk())
 				.andExpect(jsonPath("$.reduceMotion").value(true))
+				.andExpect(jsonPath("$.automaticDefense").value(false))
 				.andExpect(jsonPath("$.showTextLabels").value(true));
 	}
 
