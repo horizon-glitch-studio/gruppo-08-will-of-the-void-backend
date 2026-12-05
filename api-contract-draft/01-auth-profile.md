@@ -110,7 +110,7 @@ Request:
 {
   "id": 1,
   "username": "void_walker",
-  "avatarId": null,
+  "avatar": null,
   "email": "player@willofthevoid.com",
   "emailVerified": false
 }
@@ -147,7 +147,7 @@ Request:
   "player": {
     "id": 1,
     "username": "void_walker",
-    "avatarId": null,
+    "avatar": null,
     "role": "USER",
     "emailVerified": false
   },
@@ -293,7 +293,6 @@ Request:
   "emailVerified": false,
   "role": "USER",
   "avatar": "avatar_07",
-  "avatarId": 7,
   "shardBalance": 120,
   "trophies": 340,
   "league": "ORBIT_2",
@@ -303,6 +302,7 @@ Request:
   "timezoneChangeAvailableAt": null,
   "inviteCode": "VOID-4F7K",
   "invitedBy": null,
+  "invitedByAvatar": null,
   "stats": {
     "matchesPlayed": 120,
     "wins": 70,
@@ -317,7 +317,8 @@ Request:
 Field notes:
 
 - `avatar`: key for a preset avatar (image uploads are not supported), stored as `player.avatar_id`.
-- `avatarId`: numeric ID of the selected preset avatar, or `null` when the default avatar is used.
+- `invitedBy`: username of the player who invited this player, or `null`.
+- `invitedByAvatar`: key for the inviter's preset avatar, or `null` if there is no inviter or they use the default avatar.
 - `league`: calculated from trophies, not stored. Stable code and player-facing name:
   - `ORBIT_1` — Brink Orbit / Orbita del Bordo — 0–199 trophies.
   - `ORBIT_2` — Drift Orbit / Orbita della Deriva — 200–499 trophies.
@@ -327,7 +328,6 @@ Field notes:
 - `protectedUntil`: `null` if the player is not protected.
 - `timezoneChangeAvailableAt`: the ISO 8601 instant when another time-zone change is allowed; `null` if the player can change it now.
 - `stats`: derived from the `battle` table (only matches with status `PLAYED`). `winRate` = `wins / matchesPlayed * 100`, rounded to one decimal place, or `0` if the player has not played. Draws count as matches played, not wins.
-- `invitedBy`: username of the player who invited this player, or `null`.
 
 Errors: 401 `TOKEN_INVALID`.
 
@@ -346,7 +346,7 @@ Returns the Summoners who registered with the current player's invite code, newe
   {
     "id": 3,
     "username": "new_summoner",
-    "avatarId": null,
+    "avatar": null,
     "registeredAt": "2026-11-08T16:00:00Z",
     "emailVerified": false,
     "distinctOpponents": 3,
@@ -385,7 +385,7 @@ Username and email **cannot** be changed in v1.
 - **Method:** `GET`
 - **Authentication:** none
 
-Returns active preset avatars ordered by `sort_order`. Each item has an `id`, a `key` accepted by `PATCH /users/me`, and a relative `imageUrl` base served by the backend, for example `{ "id": 7, "key": "avatar_07", "imageUrl": "/avatars/avatar-07" }`. The frontend appends a responsive width (96, 160, 240, 320 or 640) and `.webp`.
+Returns active preset avatars ordered by `sort_order`. Each item has a `key` accepted by `PATCH /users/me` and a relative `imageUrl` base served by the backend, for example `{ "key": "avatar_07", "imageUrl": "/avatars/avatar-07" }`. The frontend appends a responsive width (96, 160, 240, 320 or 640) and `.webp`.
 
 ### 2.3 Player settings
 
@@ -457,7 +457,6 @@ Request:
   "id": 2,
   "username": "star_hunter",
   "avatar": "avatar_03",
-  "avatarId": 3,
   "trophies": 520,
   "league": "ORBIT_3",
   "stats": {

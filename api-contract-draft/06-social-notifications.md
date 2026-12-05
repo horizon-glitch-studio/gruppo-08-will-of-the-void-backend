@@ -1,6 +1,6 @@
-# API Contract: Friendships, Notifications, and Presence
+# API Contract: Friendships and Notifications
 
-Prefix: `/api/v1`. Based on `friendship` and `notification`. Online presence is volatile and is kept in memory rather than in the database; since there is no WebSocket, clients update it through a heartbeat every 30 seconds (see Friendships).
+Prefix: `/api/v1`. Based on `friendship` and `notification`.
 
 ## Friendships
 
@@ -15,8 +15,7 @@ Prefix: `/api/v1`. Based on `friendship` and `notification`. Online presence is 
 
 The same pair of players cannot have two relationships, even if requester/addressee are reversed. Players cannot send requests to themselves. Removing a relationship deletes it; a new request can be sent later. Accepting a request only adds the friendship; a battle between friends starts from `POST /battles/friend`.
 
-Requests can be sent to offline players. A player can have at most 100 friends and 10 pending sent requests. Friends see each other's online status: the client sends a heartbeat every 30 seconds and a player is offline after 90 seconds without one.
-Friend and request entries include the other player's `playerId`, `username`, existing nullable `avatar` key, and nullable numeric `avatarId`.
+A player can have at most 100 friends and 10 pending sent requests. Friend and request entries include the other player's `playerId`, `username`, and `avatar` key, or `null` for the default avatar.
 
 ## Notifications
 

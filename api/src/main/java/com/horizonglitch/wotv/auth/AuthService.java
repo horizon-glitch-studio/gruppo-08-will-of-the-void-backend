@@ -107,7 +107,7 @@ public class AuthService {
 		}
 
 		sendVerificationEmail(player);
-		return new AuthResponses.Registered(player.getId(), player.getUsername(), avatarId(player),
+		return new AuthResponses.Registered(player.getId(), player.getUsername(), avatarKey(player),
 				player.getEmail(), false);
 	}
 
@@ -129,13 +129,13 @@ public class AuthService {
 
 		return new AuthResponses.Login("Bearer", tokens.accessToken(), tokens.accessTokenExpiresIn(),
 				tokens.refreshToken(), tokens.refreshTokenExpiresIn(),
-				new AuthResponses.PlayerSummary(player.getId(), player.getUsername(), avatarId(player), player.getRole(),
+				new AuthResponses.PlayerSummary(player.getId(), player.getUsername(), avatarKey(player), player.getRole(),
 						player.getEmailVerifiedAt() != null),
 				AuthResponses.Bonus.of(bonuses.daily()), AuthResponses.Bonus.of(bonuses.comeback()));
 	}
 
-	private static Short avatarId(Player player) {
-		return player.getAvatar() == null ? null : player.getAvatar().getId();
+	private static String avatarKey(Player player) {
+		return player.getAvatar() == null ? null : player.getAvatar().getName();
 	}
 
 	/** Claims due rewards after authenticated activity has recorded any return from an absence. */

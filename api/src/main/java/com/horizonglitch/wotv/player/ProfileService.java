@@ -85,7 +85,7 @@ public class ProfileService {
 		return invitees.stream().map(invitee -> new ProfileResponses.Invite(
 				invitee.getId(),
 				invitee.getUsername(),
-				avatarId(invitee),
+				avatarKey(invitee),
 				invitee.getCreatedAt(),
 				invitee.getEmailVerifiedAt() != null,
 				opponentsByPlayer.getOrDefault(invitee.getId(), 0L),
@@ -199,7 +199,7 @@ public class ProfileService {
 		Player player = players.findActiveByUsername(username)
 				.orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "PLAYER_NOT_FOUND",
 						"The player does not exist."));
-		return new ProfileResponses.Public(player.getId(), player.getUsername(), avatarKey(player), avatarId(player),
+		return new ProfileResponses.Public(player.getId(), player.getUsername(), avatarKey(player),
 				player.getTrophies(), Orbit.fromTrophies(player.getTrophies()), battleStats.statsOf(player.getId()),
 							player.getCreatedAt(),
 			battleService.countPendingReceived(player.getId()));
@@ -213,7 +213,6 @@ public class ProfileService {
 				player.getEmailVerifiedAt() != null,
 				player.getRole(),
 				avatarKey(player),
-				avatarId(player),
 				player.getShardBalance(),
 				player.getTrophies(),
 				Orbit.fromTrophies(player.getTrophies()),
@@ -223,6 +222,7 @@ public class ProfileService {
 				timezoneChangeAvailableAt(player),
 				player.getInviteCode(),
 				player.getInvitedBy() != null ? player.getInvitedBy().getUsername() : null,
+				avatarKey(player.getInvitedBy()),
 				battleStats.statsOf(player.getId()),
 							player.getCreatedAt(),
 			battleService.countPendingReceived(player.getId()));
@@ -245,11 +245,7 @@ public class ProfileService {
 	}
 
 	private static String avatarKey(Player player) {
-		return player.getAvatar() != null ? player.getAvatar().getName() : null;
-	}
-
-	private static Short avatarId(Player player) {
-		return player.getAvatar() != null ? player.getAvatar().getId() : null;
+		return player != null && player.getAvatar() != null ? player.getAvatar().getName() : null;
 	}
 
 	/** The authenticated player; a deleted account behaves like an invalid token. */

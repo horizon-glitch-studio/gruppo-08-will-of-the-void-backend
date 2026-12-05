@@ -54,6 +54,11 @@ class ProfileIntegrationTest {
 	@Test
 	void showsThePrivateProfile() throws Exception {
 		Session s = newPlayer();
+		Session inviter = newPlayer();
+		Short inviterAvatarId = jdbc.queryForObject("select id from avatar where name = 'avatar_03'", Short.class);
+		jdbc.update("update player set avatar_id = ? where username = ?", inviterAvatarId, inviter.username);
+		jdbc.update("update player set invited_by_id = (select id from player where username = ?) where username = ?",
+				inviter.username, s.username);
 		jdbc.update("update player set trophies = 520 where username = ?", s.username);
 
 		authed(get("/api/v1/users/me"), s).andExpect(status().isOk())
@@ -62,7 +67,8 @@ class ProfileIntegrationTest {
 				.andExpect(jsonPath("$.emailVerified").value(false))
 				.andExpect(jsonPath("$.role").value("USER"))
 				.andExpect(jsonPath("$.avatar").doesNotExist())
-				.andExpect(jsonPath("$.avatarId").doesNotExist())
+				.andExpect(jsonPath("$.invitedBy").value(inviter.username))
+				.andExpect(jsonPath("$.invitedByAvatar").value("avatar_03"))
 				.andExpect(jsonPath("$.trophies").value(520))
 				.andExpect(jsonPath("$.league").value("ORBIT_3"))
 				.andExpect(jsonPath("$.defenseDeckId").doesNotExist())
@@ -107,11 +113,9 @@ class ProfileIntegrationTest {
 		String key = "av_" + s.username;
 		jdbc.update("insert into avatar (name, image_url, sort_order) values (?, '/avatars/test.webp', "
 				+ "(select coalesce(max(sort_order), 0) + 1 from avatar))", key);
-		Short avatarId = jdbc.queryForObject("select id from avatar where name = ?", Short.class, key);
 
 		patchMe(s, "{\"avatar\":\"" + key + "\"}").andExpect(status().isOk())
-				.andExpect(jsonPath("$.avatar").value(key))
-				.andExpect(jsonPath("$.avatarId").value(avatarId.intValue()));
+				.andExpect(jsonPath("$.avatar").value(key));
 		patchMe(s, "{\"avatar\":\"missing_avatar\"}").andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.fieldErrors[0].field").value("avatar"))
 				.andExpect(jsonPath("$.fieldErrors[0].code").value("AVATAR_INVALID"));
@@ -123,11 +127,9 @@ class ProfileIntegrationTest {
 
 	@Test
 	void listsSeededAvatarsAndServesTheirImagesWithoutAuthentication() throws Exception {
-		Short avatarId = jdbc.queryForObject("select id from avatar where name = 'avatar_07'", Short.class);
 		mvc.perform(get("/api/v1/avatars"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.length()").value(greaterThanOrEqualTo(14)))
-				.andExpect(jsonPath("$[6].id").value(avatarId.intValue()))
 				.andExpect(jsonPath("$[6].key").value("avatar_07"))
 				.andExpect(jsonPath("$[6].imageUrl").value("/avatars/avatar-07"))
 				.andExpect(jsonPath("$[12].key").value("avatar_13"))
@@ -235,7 +237,7 @@ class ProfileIntegrationTest {
 
 		mvc.perform(get("/api/v1/users/" + player.username.toUpperCase())).andExpect(status().isOk())
 				.andExpect(jsonPath("$.username").value(player.username))
-				.andExpect(jsonPath("$.avatarId").value(avatarId.intValue()))
+				.andExpect(jsonPath("$.avatar").value("avatar_03"))
 				.andExpect(jsonPath("$.league").value("ORBIT_1"))
 				.andExpect(jsonPath("$.stats.matchesPlayed").value(3))
 				.andExpect(jsonPath("$.stats.wins").value(1))

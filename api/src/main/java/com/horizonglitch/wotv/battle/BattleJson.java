@@ -36,7 +36,8 @@ public class BattleJson {
 	public record DeckSnapshot(boolean shuffleApplied, List<CardSnapshot> cards) {
 	}
 
-	public record PlayerSnapshot(Side side, long playerId, String displayName, DeckSnapshot deckSnapshot) {
+	public record PlayerSnapshot(Side side, long playerId, String displayName, String avatar,
+			DeckSnapshot deckSnapshot) {
 	}
 
 	/**
@@ -52,11 +53,13 @@ public class BattleJson {
 	}
 
 	public String playedSnapshot(MatchSimulator.Played played, long challengerId, String challengerName,
-			long opponentId, String opponentName) {
+			String challengerAvatar, long opponentId, String opponentName, String opponentAvatar) {
 		MatchResult result = played.result();
 		List<PlayerSnapshot> players = List.of(
-				new PlayerSnapshot(Side.A, challengerId, challengerName, new DeckSnapshot(true, result.shuffledDeckA())),
-				new PlayerSnapshot(Side.B, opponentId, opponentName, new DeckSnapshot(true, result.shuffledDeckB())));
+				new PlayerSnapshot(Side.A, challengerId, challengerName, challengerAvatar,
+						new DeckSnapshot(true, result.shuffledDeckA())),
+				new PlayerSnapshot(Side.B, opponentId, opponentName, opponentAvatar,
+						new DeckSnapshot(true, result.shuffledDeckB())));
 		return mapper.writeValueAsString(
 				new Snapshot(null, new Rules(played.winThreshold(), played.endBonusPerCard()), players));
 	}
@@ -77,7 +80,7 @@ public class BattleJson {
 
 	/**
 	 * The Battle Viewer document of docs/battle-viewer.schema.json. The display names are the current usernames,
-	 * so a deleted account is shown anonymised in old replays too.
+	 * so a deleted account is shown anonymised in old replays too; avatar keys stay as captured when the match was played.
 	 */
 	public Map<String, Object> replay(Battle battle, String turnLog) {
 		Snapshot snapshot = snapshot(battle.getDecksSnapshot());
@@ -87,7 +90,7 @@ public class BattleJson {
 		List<PlayerSnapshot> players = snapshot.players().stream()
 				.map(p -> new PlayerSnapshot(p.side(), p.playerId(),
 						(p.side() == Side.A ? battle.getChallenger() : battle.getOpponent()).getUsername(),
-						p.deckSnapshot()))
+						p.avatar(), p.deckSnapshot()))
 				.toList();
 		Map<String, Object> result = new LinkedHashMap<>();
 		result.put("endReason", last.get("endReason"));

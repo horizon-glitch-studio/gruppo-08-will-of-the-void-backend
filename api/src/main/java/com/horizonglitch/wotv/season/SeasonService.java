@@ -50,12 +50,11 @@ public class SeasonService {
 				? null : Orbit.values()[orbit.ordinal() + 1].minTrophies() - 1;
 		return PageResponse.of(seasons.findLeaderboard(season.getStartsAt(), season.getEndsAt(), minTrophies,
 				maxTrophies, Paging.of(page, size, Sort.unsorted())), entry -> new LeaderboardEntry(entry.getPosition(),
-				entry.getPlayerId(), entry.getUsername(), entry.getAvatar(), entry.getAvatarId(), entry.getTrophies(),
+				entry.getPlayerId(), entry.getUsername(), entry.getAvatar(), entry.getTrophies(),
 				Orbit.fromTrophies(entry.getTrophies())));
 	}
 
-	public record LeaderboardEntry(long position, long id, String username, String avatar, Short avatarId,
-			int trophies, Orbit orbit) {}
+	public record LeaderboardEntry(long position, long id, String username, String avatar, int trophies, Orbit orbit) {}
 	public record CurrentSeason(int id, Instant startsAt, Instant endsAt) {}
 
 	@Transactional(readOnly = true)

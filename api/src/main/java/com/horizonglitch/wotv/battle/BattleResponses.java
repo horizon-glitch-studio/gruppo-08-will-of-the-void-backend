@@ -8,7 +8,7 @@ public final class BattleResponses {
 	private BattleResponses() {
 	}
 
-	public record PlayerRef(Long id, String username, Short avatarId) {
+	public record PlayerRef(Long id, String username, String avatar) {
 	}
 
 	/**

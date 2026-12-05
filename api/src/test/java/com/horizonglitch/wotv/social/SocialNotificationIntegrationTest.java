@@ -71,7 +71,7 @@ class SocialNotificationIntegrationTest {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.username").value(alice.name))
 				.andExpect(jsonPath("$.playerId").value(alice.id))
-				.andExpect(jsonPath("$.avatarId").value(avatarId.intValue()));
+				.andExpect(jsonPath("$.avatar").value("avatar_07"));
 		assertThat(notificationCount(alice.id, "FRIEND_REQUEST_ACCEPTED")).isEqualTo(1);
 
 		String rejected = mvc.perform(post("/api/v1/friend-requests")

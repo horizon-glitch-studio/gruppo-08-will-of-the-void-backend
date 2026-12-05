@@ -11,6 +11,7 @@
       "side": "A",
       "playerId": 101,
       "displayName": "star_hunter",
+      "avatar": "avatar_07",
       "deckSnapshot": {
         "shuffleApplied": true,
         "cards": [
@@ -291,6 +292,7 @@
       "side": "B",
       "playerId": 202,
       "displayName": "void_walker",
+      "avatar": null,
       "deckSnapshot": {
         "shuffleApplied": true,
         "cards": [

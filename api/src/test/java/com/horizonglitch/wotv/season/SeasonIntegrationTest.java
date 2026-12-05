@@ -74,8 +74,8 @@ class SeasonIntegrationTest {
 				.andExpect(jsonPath("$.items[?(@.username == '%s')]".formatted(alice.name())).isNotEmpty())
 				.andExpect(jsonPath("$.items[?(@.username == '%s')]".formatted(bob.name())).isNotEmpty())
 				.andExpect(jsonPath("$.items[?(@.username == '%s')].orbit".formatted(alice.name())).value("ORBIT_3"))
-				.andExpect(jsonPath("$.items[?(@.username == '%s')].avatarId".formatted(alice.name()))
-						.value(avatarId.intValue()))
+				.andExpect(jsonPath("$.items[?(@.username == '%s')].avatar".formatted(alice.name()))
+						.value("avatar_07"))
 				.andReturn().getResponse().getContentAsString();
 		List<Integer> alicePositions = JsonPath.read(leaderboard,
 				"$.items[?(@.username == '%s')].position".formatted(alice.name()));

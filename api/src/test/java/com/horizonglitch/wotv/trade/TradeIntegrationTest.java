@@ -55,9 +55,9 @@ class TradeIntegrationTest {
 		propose(alice, bob, offer(c.soldier, 1), request(c.captive, 2)).andExpect(status().isCreated())
 				.andExpect(jsonPath("$.status").value("PENDING"))
 				.andExpect(jsonPath("$.proposer.username").value(alice.name))
-				.andExpect(jsonPath("$.proposer.avatarId").value(avatarId.intValue()))
+				.andExpect(jsonPath("$.proposer.avatar").value("avatar_07"))
 				.andExpect(jsonPath("$.recipient.username").value(bob.name))
-				.andExpect(jsonPath("$.recipient.avatarId").value(avatarId.intValue()))
+				.andExpect(jsonPath("$.recipient.avatar").value("avatar_07"))
 				.andExpect(jsonPath("$.offeredCards[0].card.id").value((int) c.soldier))
 				.andExpect(jsonPath("$.requestedCards[0].quantity").value(2))
 				.andExpect(jsonPath("$.closedAt").doesNotExist());

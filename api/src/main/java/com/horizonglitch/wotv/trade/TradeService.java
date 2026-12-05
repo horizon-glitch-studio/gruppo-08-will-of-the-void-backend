@@ -381,7 +381,7 @@ public class TradeService {
 
 	private static TradeResponses.PlayerRef playerRef(Player player) {
 		return new TradeResponses.PlayerRef(player.getId(), player.getUsername(),
-				player.getAvatar() == null ? null : player.getAvatar().getId());
+				player.getAvatar() == null ? null : player.getAvatar().getName());
 	}
 
 	private static List<TradeResponses.TradeCardView> cardsOf(Trade trade, TradeSide side) {

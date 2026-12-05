@@ -265,8 +265,7 @@ public class MatchmakingService {
 			int trophies = playerRows.trophiesOf(opponent.getId());
 			String avatar = opponent.getAvatar() != null ? opponent.getAvatar().getName() : null;
 			return new MatchmakingResponses.OpponentView(entry.getId().getPosition(),
-					new BattleResponses.PlayerRef(opponent.getId(), opponent.getUsername(),
-							opponent.getAvatar() == null ? null : opponent.getAvatar().getId()),
+					new BattleResponses.PlayerRef(opponent.getId(), opponent.getUsername(), avatar),
 					entry.getTrophiesAtGeneration(), trophies, Orbit.fromTrophies(trophies), avatar,
 					battleId != null, battleId);
 		}).toList();

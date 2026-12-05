@@ -87,7 +87,7 @@ class MatchmakingIntegrationTest {
 				.andExpect(jsonPath("$.opponents.length()").value(5))
 				.andExpect(jsonPath("$.opponents[0].position").value(1))
 				.andExpect(jsonPath("$.opponents[0].attacked").value(false))
-				.andExpect(jsonPath("$.opponents[0].opponent.avatarId").value(avatarId.intValue()))
+				.andExpect(jsonPath("$.opponents[0].opponent.avatar").value("avatar_07"))
 				.andExpect(jsonPath("$.opponents[0].orbit").value("ORBIT_4")));
 		List<Integer> ids = JsonPath.read(first, "$.opponents[*].opponent.id");
 		assertThat(ids).containsExactlyInAnyOrderElementsOf(expected);
