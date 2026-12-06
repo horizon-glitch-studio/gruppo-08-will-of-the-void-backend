@@ -2,7 +2,7 @@
 
 Prefix: `/api/v1/backoffice`. Based on `card`, `faction`, `rarity`, `pack_type`, `pack_slot`, `pack_slot_rarity` and `event_pack_card`. Rules: CARD-01 … CARD-08 ([cards-and-rarities.md](https://github.com/horizon-glitch-studio/gruppo-08-will-of-the-void-docs/blob/main/rules/cards-and-rarities.md)) and PACK-01 … PACK-06 ([packs.md](https://github.com/horizon-glitch-studio/gruppo-08-will-of-the-void-docs/blob/main/rules/packs.md)).
 
-The backoffice manages the card catalog (brief: "Backoffice for the card catalog") and the event packs. It is used by the team, not by players.
+The backoffice manages the card catalog (brief: "Backoffice for the card catalog") and the event packs, and lets the team credit Shards to a Summoner. It is used by the team, not by players.
 
 ## Access
 
@@ -16,7 +16,7 @@ The backoffice manages the card catalog (brief: "Backoffice for the card catalog
 - **The standard pack.** Its odds and price are rules (PACK-02, PACK-04, PACK-05).
 - **Images.** Card images are static files of the backend, in three widths (see [02-cards-collection-decks.md](02-cards-collection-decks.md#card-model)). The backoffice does not upload them: they are added to `static/cards/` with a pull request, and a card refers to them by `imageUrl`.
 - **Starter deck and avatars.** They are reference data, added with a migration (DECK-11, DECK-12).
-- **Players.** Collections, Shards, decks and matches are never edited by hand.
+- **Players.** Collections, decks and matches are never edited by hand. Shards only grow, through the grant below, and every grant is a transaction in the Summoner's history.
 
 ## Cards
 
@@ -192,6 +192,16 @@ The backoffice page can call it while the team types, and show the balance of th
 - **After the end** nothing can change: 409 `EVENT_ENDED`.
 - **`DELETE`** cancels an event that has not started: it stays in the list with status `CANCELLED` and never goes on sale. An event that started is 409 `EVENT_ALREADY_STARTED`: its openings stay in the players' history.
 - The Wanderer guarantee count carries over from one event to the next (PACK-10): no backoffice action resets it.
+
+## Shards
+
+| Method | Route | Result |
+|---|---|---|
+| POST | `/backoffice/players/{username}/shards` | credits Shards to a Summoner, 200 |
+
+Body `{ "amount": 30000 }`, with `amount` a positive integer. The response is `{ "username", "amount", "shardBalance" }`, with the balance after the grant. The grant is a `shard_transaction` with reason `ADMIN_GRANT` (see [03-packs-shards.md](03-packs-shards.md)); it cannot take Shards away. Errors: 400 `VALIDATION_FAILED` (`FIELD_REQUIRED`, `AMOUNT_INVALID`), 404 `PLAYER_NOT_FOUND`, 409 `SHARD_BALANCE_LIMIT` when the balance would pass the largest supported value.
+
+Accounts with role `ADMIN` also get `ADMIN_REFILL` transactions, after login and after each pack they open, that bring their own balance back to 300,000 Shards, so the team can open packs while testing.
 
 ## Error codes
 
