@@ -7,7 +7,7 @@ The backoffice manages the card catalog (brief: "Backoffice for the card catalog
 ## Access
 
 - Every route needs `Authorization: Bearer <accessToken>` of a Summoner with role `ADMIN`. Without a valid token: 401 `TOKEN_INVALID`; with the role `USER`: 403 `FORBIDDEN`.
-- There is no route to become `ADMIN`: the role is set in the database (see Open items).
+- There is no route to become `ADMIN`. The role is given at every start of the API to the accounts listed in `APP_ADMIN_USERNAMES` (comma-separated usernames of accounts already registered, see the README). The account sees the role from its next login or token refresh. Removing a name from the list does not take the role away.
 - Errors use the common format of [01-auth-profile.md](01-auth-profile.md#0-conventions). Lists use the common pagination.
 
 ## What the backoffice does not manage
@@ -248,5 +248,4 @@ Every route of this contract is implemented.
 - **`ATK_SHARE_MEAN_TOLERANCE`.** CARD-07 asks for the smallest possible difference from 45% but sets no number. Proposed: 1 point. It must be added to `parameters.md`.
 - **The three Captive cards at 67% ATK** (Salabladder, Sparkit, Lumivora) put Lava, Electro and Matte outside the 25–65% band of CARD-06. With the "never worse" rule the backoffice stays usable on those factions, but they stay out of balance until the cards are changed.
 - **Factions with few cards.** The balance check is skipped under 5 active cards. Proposed value; it can become a parameter.
-- **First `ADMIN`.** Proposed: a migration or an environment variable that gives the role to an existing account at startup. No API route gives or removes the role.
 - **Audit.** The schema keeps no history of backoffice changes beyond `card.updated_at`. A `backoffice_log` table can be added if the teachers ask who changed what.

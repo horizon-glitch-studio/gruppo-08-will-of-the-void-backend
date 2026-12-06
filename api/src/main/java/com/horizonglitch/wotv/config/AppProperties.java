@@ -7,7 +7,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 /** Settings under {@code app.*} in application.properties. */
 @ConfigurationProperties("app")
 public record AppProperties(String frontendUrl, Cors cors, Jwt jwt, Tokens tokens, Economy economy, Decks decks,
-		Packs packs, Trades trades, Battles battles, Matchmaking matchmaking, Seasons seasons, Cards cards) {
+		Packs packs, Trades trades, Battles battles, Matchmaking matchmaking, Seasons seasons, Cards cards, Admin admin) {
 
 	public record Cors(List<String> allowedOrigins) {
 	}
@@ -61,6 +61,13 @@ public record AppProperties(String frontendUrl, Cors cors, Jwt jwt, Tokens token
 	 * faction with fewer than {@code balanceMinCards} active cards is not checked.
 	 */
 	public record Cards(double atkShareMeanTolerance, int balanceMinCards) {
+	}
+
+	/**
+	 * Accounts that get the ADMIN role at every start ({@code APP_ADMIN_USERNAMES}, comma-separated usernames).
+	 * Empty by default: then nobody is promoted.
+	 */
+	public record Admin(List<String> usernames) {
 	}
 
 	/** Season rollover parameters from rules/ranking.md. */
