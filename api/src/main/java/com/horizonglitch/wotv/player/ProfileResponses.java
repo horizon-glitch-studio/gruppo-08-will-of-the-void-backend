@@ -22,6 +22,7 @@ public final class ProfileResponses {
 			int trophies,
 			Orbit league,
 			Long defenseDeckId,
+			Long attackDeckId,
 			Instant protectedUntil,
 			String timezone,
 			Instant timezoneChangeAvailableAt,

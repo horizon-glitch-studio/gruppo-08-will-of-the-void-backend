@@ -52,6 +52,11 @@ public class Player {
 	@JoinColumn(name = "defense_deck_id", unique = true)
 	private Deck defenseDeck;
 
+	/** Empty means no preferred deck for attacks. */
+	@OneToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "attack_deck_id", unique = true)
+	private Deck attackDeck;
+
 	@Setter(AccessLevel.NONE)
 	@Column(name = "shard_balance", nullable = false, insertable = false, updatable = false)
 	private int shardBalance;

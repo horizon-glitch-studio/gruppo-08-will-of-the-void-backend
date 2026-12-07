@@ -12,8 +12,8 @@ public class EmailSenderConfiguration {
 	private static final URI BREVO_SEND_EMAIL_URI = URI.create("https://api.brevo.com/v3/smtp/email");
 
 	@Bean
-	EmailSender emailSender(@Value("${BREVO_API_KEY:}") String apiKey,
-			@Value("${MAIL_FROM:}") String from) {
+	EmailSender emailSender(@Value("${brevo.api-key:${BREVO_API_KEY:}}") String apiKey,
+			@Value("${mail.from:${MAIL_FROM:}}") String from) {
 		boolean hasApiKey = !apiKey.isBlank();
 		boolean hasFrom = !from.isBlank();
 		if (hasApiKey != hasFrom) {

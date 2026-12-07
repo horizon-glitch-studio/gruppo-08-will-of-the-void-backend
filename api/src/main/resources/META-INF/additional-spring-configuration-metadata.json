@@ -1,0 +1,14 @@
+{
+  "properties": [
+    {
+      "name": "brevo.api-key",
+      "type": "java.lang.String",
+      "description": "Brevo API key. The BREVO_API_KEY environment variable is also supported."
+    },
+    {
+      "name": "mail.from",
+      "type": "java.lang.String",
+      "description": "Verified Brevo sender address. The MAIL_FROM environment variable is also supported."
+    }
+  ]
+}

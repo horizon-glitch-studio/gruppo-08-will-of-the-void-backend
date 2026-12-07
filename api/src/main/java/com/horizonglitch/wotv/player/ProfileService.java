@@ -107,8 +107,8 @@ public class ProfileService {
 		Avatar avatar = null;
 		List<ApiError.FieldErrorItem> errors = new ArrayList<>();
 		if (updateAvatar && !requestedAvatar.isNull()) {
-			if (requestedAvatar.isTextual()) {
-				avatar = avatars.findByNameAndActiveTrue(requestedAvatar.textValue()).orElse(null);
+			if (requestedAvatar.isString()) {
+				avatar = avatars.findByNameAndActiveTrue(requestedAvatar.asString()).orElse(null);
 				if (avatar == null) {
 					errors.add(new ApiError.FieldErrorItem("avatar", "AVATAR_INVALID"));
 				}
@@ -194,6 +194,7 @@ public class ProfileService {
 		player.setUsername("deleted_" + player.getId());
 		player.setEmail("deleted_" + player.getId() + "@deleted.invalid");
 		player.setDefenseDeck(null);
+		player.setAttackDeck(null);
 		tradeService.cancelAllPending(player);
 		battleService.cancelAllPending(player);
 		for (TokenType type : TokenType.values()) {
@@ -224,6 +225,7 @@ public class ProfileService {
 				player.getTrophies(),
 				Orbit.fromTrophies(player.getTrophies()),
 				player.getDefenseDeck() != null ? player.getDefenseDeck().getId() : null,
+				player.getAttackDeck() != null ? player.getAttackDeck().getId() : null,
 				activeShield(player),
 				player.getTimezone(),
 				timezoneChangeAvailableAt(player),

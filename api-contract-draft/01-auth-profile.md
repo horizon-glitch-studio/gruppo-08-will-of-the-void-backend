@@ -297,6 +297,7 @@ Request:
   "trophies": 340,
   "league": "ORBIT_2",
   "defenseDeckId": 12,
+  "attackDeckId": 14,
   "protectedUntil": null,
   "timezone": "Europe/Rome",
   "timezoneChangeAvailableAt": null,
@@ -325,6 +326,7 @@ Field notes:
   - `ORBIT_3` — Halo Orbit / Orbita dell'Alone — 500–999 trophies.
   - `ORBIT_4` — Zenith Orbit / Orbita dello Zenit — 1000+ trophies.
 - `defenseDeckId`: `null` if the player has no defensive deck. The frontend must also check whether the deck is valid (see the deck contract).
+- `attackDeckId`: `null` if the player has no preferred attack deck. The frontend must also check whether the deck is valid (see the deck contract); battle requests continue to require an explicit `deckId`.
 - `protectedUntil`: `null` if the player is not protected.
 - `timezoneChangeAvailableAt`: the ISO 8601 instant when another time-zone change is allowed; `null` if the player can change it now.
 - `stats`: derived from the `battle` table (only matches with status `PLAYED`). `winRate` = `wins / matchesPlayed * 100`, rounded to one decimal place, or `0` if the player has not played. Draws count as matches played, not wins.

@@ -84,4 +84,17 @@ public class DeckController {
 	public void removeDefense(@AuthenticationPrincipal Jwt jwt, @PathVariable long deckId) {
 		decks.removeDefense(CurrentPlayer.id(jwt), deckId);
 	}
+
+	@Operation(summary = "Make a VALID deck the preferred attack deck")
+	@PutMapping("/{deckId}/attack")
+	public DeckResponses.DeckView setAttack(@AuthenticationPrincipal Jwt jwt, @PathVariable long deckId) {
+		return decks.setAttack(CurrentPlayer.id(jwt), deckId);
+	}
+
+	@Operation(summary = "Stop using the deck as preferred attack deck")
+	@DeleteMapping("/{deckId}/attack")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void removeAttack(@AuthenticationPrincipal Jwt jwt, @PathVariable long deckId) {
+		decks.removeAttack(CurrentPlayer.id(jwt), deckId);
+	}
 }
