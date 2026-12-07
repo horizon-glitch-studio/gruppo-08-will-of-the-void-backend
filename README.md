@@ -71,6 +71,8 @@ The `maven` service of `compose.yaml` holds JDK 25 and runs the Maven wrapper on
 
 `APP_FRONTEND_URL` is the base URL of the React app and must include its `/play` path. It defaults to `http://localhost:5173/play`; in production, set it to `https://<domain>/play` so verification and password reset links open the correct routes.
 
+`APP_JWT_SECRET` is the key that signs the access tokens (HS256): whoever knows it can create a valid token for any account, `ADMIN` included. The key in `.env.example` is public and is only for local development. On every shared server (test deploy, production) set a new one, generated with `openssl rand -base64 32`, and keep it out of git. The API does not start when the key is missing or shorter than 32 bytes. Changing it invalidates the access tokens already issued (401 `TOKEN_INVALID`); refresh tokens do not depend on it, so the frontend gets new access tokens and nobody has to log in again.
+
 `APP_ADMIN_USERNAMES` lists the accounts that get the `ADMIN` role, the one the backoffice needs: comma-separated usernames, for example `APP_ADMIN_USERNAMES=mondir,francesca`. Register the accounts as usual, add them to the list and restart the API; the role is given at every start, and the account sees it from its next login. Removing a name does not take the role away: to do that, set `role` back to `USER` in the `player` table. No admin password is ever stored in the configuration.
 
 Set both `BREVO_API_KEY` and `MAIL_FROM` to send verification and password-reset emails through Brevo. `MAIL_FROM` must be a sender address verified in Brevo. If neither variable is set, the API logs email links for local development; setting only one prevents the API from starting.
