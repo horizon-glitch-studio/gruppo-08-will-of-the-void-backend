@@ -48,6 +48,8 @@ Example collection item:
 | DELETE | `/users/me/decks/{deckId}` | yes | 204 |
 | PUT | `/users/me/decks/{deckId}/defense` | yes | sets the defensive deck |
 | DELETE | `/users/me/decks/{deckId}/defense` | yes | removes the defensive deck selection |
+| PUT | `/users/me/decks/{deckId}/attack` | yes | sets the preferred attack deck |
+| DELETE | `/users/me/decks/{deckId}/attack` | yes | removes the preferred attack deck selection |
 | POST | `/users/me/decks/validate` | yes | validates a composition without saving it |
 
 Create/replace:
@@ -62,13 +64,13 @@ Create/replace:
 
 `coverCardId` is optional and identifies a card in the submitted deck. It can be `null`; if the card is removed from the submitted composition, the cover is cleared.
 
-Deck response: `id`, `name`, `status` (`INCOMPLETE`, `VALID`, `INVALID`), `cards` with card and quantity, `coverCardId`, `totalCards`, `isDefenseDeck`, `updatedAt`, `validationErrors`.
+Deck response: `id`, `name`, `status` (`INCOMPLETE`, `VALID`, `INVALID`), `cards` with card and quantity, `coverCardId`, `totalCards`, `isDefenseDeck`, `isAttackDeck`, `updatedAt`, `validationErrors`.
 
 Constraints: a valid deck has 30 cards, with copy limits per card and per rarity and a maximum of 15 cards per faction; quantities cannot exceed the player's collection. Apply current limits after trades and Wanderer expiration as well.
 
 A player can save up to 20 decks; deck names have at most 100 characters. The same card cannot appear twice in `cards`: the request is rejected with 400 `VALIDATION_FAILED`.
 
-Proposed specific errors: `DECK_NOT_FOUND` 404, `DECK_LIMIT_REACHED` 409, `DECK_INVALID` 422, `CARD_NOT_OWNED` 409, `DECK_NAME_ALREADY_USED` 409, `DEFENSE_DECK_INVALID` 409, `CARD_NOT_FOUND` 404. Validation responses should report errors per card/field rather than a single string.
+Proposed specific errors: `DECK_NOT_FOUND` 404, `DECK_LIMIT_REACHED` 409, `DECK_INVALID` 422, `CARD_NOT_OWNED` 409, `DECK_NAME_ALREADY_USED` 409, `DEFENSE_DECK_INVALID` 409, `ATTACK_DECK_INVALID` 409, `CARD_NOT_FOUND` 404. Validation responses should report errors per card/field rather than a single string.
 
 ## Implemented behaviour
 
@@ -79,4 +81,5 @@ Proposed specific errors: `DECK_NOT_FOUND` 404, `DECK_LIMIT_REACHED` 409, `DECK_
 - **Deck status.** A deck that breaks a rule is saved anyway, with status `INVALID` (or `INCOMPLETE` when it only has fewer than 30 cards), so drafts can be kept. The status is recomputed every time the deck is saved or read, so it follows trades and departed Wanderers.
 - **`validationErrors`.** Each item is `{ "code", "cardId", "rarityId", "factionId", "limit", "actual" }`, with only the ids that apply. Codes: `DECK_SIZE`, `TOO_MANY_COPIES`, `RARITY_LIMIT`, `FACTION_LIMIT` (elemental factions only), `NOT_ENOUGH_COPIES`, `CARD_NOT_PLAYABLE` (a Wanderer whose time has ended).
 - **Defense deck.** `PUT /{deckId}/defense` returns the deck (200) and is 409 `DEFENSE_DECK_INVALID` unless the deck is `VALID`. A defense deck that later becomes invalid stays selected but cannot defend. Deleting it leaves the player without a defense deck.
+- **Preferred attack deck.** `PUT /{deckId}/attack` returns the deck (200) and is 409 `ATTACK_DECK_INVALID` unless the deck is `VALID`. The preference remains selected if the deck later becomes invalid; clients must check its current status before using it. Deleting it clears the preference. Existing battle requests still require an explicit `deckId`; clients can use this preference as their initial choice and send the chosen ID as before.
 - **`POST /users/me/decks/validate`** takes `{ "cards": [...] }` and returns `status`, `totalCards` and `validationErrors`; cards not owned are reported as `NOT_ENOUGH_COPIES` instead of being refused.

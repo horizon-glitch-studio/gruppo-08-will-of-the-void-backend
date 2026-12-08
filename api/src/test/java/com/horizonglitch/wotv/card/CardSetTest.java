@@ -19,14 +19,14 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * The cards of V5__add_cards_slot_1.sql follow the rules (cards-and-rarities.md, decks.md) and point to the images
- * of static/cards. Other tests add their own cards without an image, so every query filters on {@code image_url}.
+ * The seeded cards follow the rules (cards-and-rarities.md, decks.md) and point to the images of static/cards.
+ * Other tests may add cards without an image, so every query filters on {@code image_url}.
  */
 @SpringBootTest
 class CardSetTest {
 
 	private static final Path STATIC = Path.of("src", "main", "resources", "static");
-	private static final String SLOT_1 = "image_url like '/cards/%'";
+	private static final String SEEDED_CARDS = "image_url like '/cards/%'";
 
 	@Autowired
 	private JdbcTemplate jdbc;
@@ -42,7 +42,7 @@ class CardSetTest {
 	}
 
 	@Test
-	void sixtySixCardsSplitByFactionAndRarity() {
+	void oneHundredCardsSplitByFactionAndRarity() {
 		List<Map<String, Object>> groups = jdbc.queryForList("""
 				select f.name as faction, r.name as rarity, count(*) as cards
 				from card c
@@ -50,16 +50,16 @@ class CardSetTest {
 				join rarity r on r.id = c.rarity_id
 				where c.%s
 				group by f.name, r.name
-				""".formatted(SLOT_1));
-		assertThat(groups.stream().mapToLong(g -> ((Number) g.get("cards")).longValue()).sum()).isEqualTo(66);
+				""".formatted(SEEDED_CARDS));
+		assertThat(groups.stream().mapToLong(g -> ((Number) g.get("cards")).longValue()).sum()).isEqualTo(100);
 		for (String faction : List.of("Lava", "Electro", "Radio", "Ice", "Metal", "Matte")) {
-			assertThat(count(groups, faction, "Captive")).as(faction).isEqualTo(3);
-			assertThat(count(groups, faction, "Conscript")).as(faction).isEqualTo(3);
-			assertThat(count(groups, faction, "Soldier")).as(faction).isEqualTo(2);
-			assertThat(count(groups, faction, "Champion")).as(faction).isEqualTo(1);
+			assertThat(count(groups, faction, "Captive")).as(faction).isEqualTo(5);
+			assertThat(count(groups, faction, "Conscript")).as(faction).isEqualTo(4);
+			assertThat(count(groups, faction, "Soldier")).as(faction).isEqualTo(3);
+			assertThat(count(groups, faction, "Champion")).as(faction).isEqualTo(2);
 		}
-		assertThat(count(groups, "Gem", "Elect")).isEqualTo(6);
-		assertThat(count(groups, "Noble Gas", "Wanderer")).isEqualTo(6);
+		assertThat(count(groups, "Gem", "Elect")).isEqualTo(8);
+		assertThat(count(groups, "Noble Gas", "Wanderer")).isEqualTo(8);
 	}
 
 	@Test
@@ -67,15 +67,15 @@ class CardSetTest {
 		List<String> wrong = jdbc.queryForList("""
 				select c.name from card c join rarity r on r.id = c.rarity_id
 				where c.%s and (c.attack + c.defense <> r.total_points or c.attack < 1 or c.defense < 1)
-				""".formatted(SLOT_1), String.class);
+				""".formatted(SEEDED_CARDS), String.class);
 		assertThat(wrong).isEmpty();
 	}
 
 	@Test
 	void everyCardHasAnAlternativeTextAndItsThreeImages() {
 		List<Map<String, Object>> cards = jdbc.queryForList(
-				"select name, image_url, image_alt from card where " + SLOT_1);
-		assertThat(cards).hasSize(66).allSatisfy(card -> {
+				"select name, image_url, image_alt from card where " + SEEDED_CARDS);
+		assertThat(cards).hasSize(100).allSatisfy(card -> {
 			assertThat((String) card.get("image_alt")).as("alt of %s", card.get("name")).isNotBlank();
 			for (String width : List.of("320w", "640w", "848w")) {
 				Path file = STATIC.resolve(card.get("image_url").toString().substring(1) + "-" + width + ".webp");

@@ -46,6 +46,7 @@ erDiagram
     player ||--o{ shard_transaction : "records"
     player ||--o{ notification : "receives"
     deck |o--o| player : "defends with"
+    deck |o--o| player : "preferred attack"
     player |o--o{ player : "invited"
     pack_opening |o--o| shard_transaction : "payment"
     player |o--o| shard_transaction : "invite bonus"
@@ -63,6 +64,7 @@ erDiagram
         timestamptz email_verified_at
         smallint avatar_id FK
         bigint defense_deck_id FK, UK
+        bigint attack_deck_id FK, UK
         int shard_balance
         int trophies
         timestamptz last_daily_bonus_at
@@ -154,7 +156,8 @@ erDiagram
 | player → player_token.player_id | 1 → 0..N | Email verification, password reset and JWT refresh tokens. Only the SHA-256 hash of the token is stored (`token_hash`, UNIQUE); `used_at` marks a token already used. |
 | player → shard_transaction.player_id | 1 → 0..N | Every Shard income or expense is a row. The balance in `player` is the sum of the transactions, updated in the same database transaction. |
 | player → notification.player_id | 1 → 0..N | Notifications shown when the player comes back: the welcome-back bonus, attacks received, challenge requests, trade results, departed Wanderers, friend requests. |
-| deck → player.defense_deck_id | 0..1 → 0..1 | The foreign key lives in `player`. Empty means no defense deck, so the player cannot attack. UNIQUE: a deck defends at most one player. |
+| deck → player.defense_deck_id | 0..1 → 0..1 | The foreign key lives in `player`. Empty means no defense deck, so the player cannot attack in Ranked. UNIQUE: a deck defends at most one player. |
+| deck → player.attack_deck_id | 0..1 → 0..1 | The foreign key lives in `player`. Empty means no preferred attack deck. UNIQUE: a deck is preferred by at most one player. |
 | player → player.invited_by_id | 0..1 → 0..N | A relationship of the table with itself: who invited whom. A player can invite many others; each has at most one inviter. |
 | pack_opening → shard_transaction.pack_opening_id | 0..1 → 0..1 | The payment for a pack: one opening produces one transaction. |
 | season → shard_transaction.season_id | 0..1 → 0..N | The season a SEASON_REWARD or an ORBIT_REWARD belongs to. `uq_shard_orbit_reward` on player + season + `orbit` gives at most one reward for each Orbit reached in a season. The partial unique index `uq_shard_season_reward` on player + season gives each player at most one reward per season. |

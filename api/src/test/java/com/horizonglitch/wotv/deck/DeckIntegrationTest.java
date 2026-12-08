@@ -197,6 +197,50 @@ class DeckIntegrationTest {
 	}
 
 	@Test
+	void selectsAndClearsPreferredAttackDeck() throws Exception {
+		Catalog c = newCatalog();
+		String token = newPlayer(c);
+
+		String invalid = createDeck(token, "Invalid attack", lavaHeavyJson(c)).andReturn().getResponse()
+				.getContentAsString();
+		long invalidId = ((Number) JsonPath.read(invalid, "$.id")).longValue();
+		authed(put("/api/v1/users/me/decks/" + invalidId + "/attack"), token)
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("ATTACK_DECK_INVALID"));
+
+		String first = createDeck(token, "First attack", deckJson(c, 3, 3)).andReturn().getResponse()
+				.getContentAsString();
+		long firstId = ((Number) JsonPath.read(first, "$.id")).longValue();
+		authed(put("/api/v1/users/me/decks/" + firstId + "/attack"), token)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.isAttackDeck").value(true));
+		authed(get("/api/v1/users/me"), token).andExpect(jsonPath("$.attackDeckId").value(firstId));
+
+		String second = createDeck(token, "Second attack", deckJson(c, 3, 3)).andReturn().getResponse()
+				.getContentAsString();
+		long secondId = ((Number) JsonPath.read(second, "$.id")).longValue();
+		authed(put("/api/v1/users/me/decks/" + secondId + "/attack"), token)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.isAttackDeck").value(true));
+		authed(get("/api/v1/users/me/decks/" + firstId), token)
+				.andExpect(jsonPath("$.isAttackDeck").value(false));
+		authed(get("/api/v1/users/me"), token).andExpect(jsonPath("$.attackDeckId").value(secondId));
+		authed(delete("/api/v1/users/me/decks/" + secondId), token).andExpect(status().isNoContent());
+		authed(get("/api/v1/users/me"), token).andExpect(jsonPath("$.attackDeckId").doesNotExist());
+
+		authed(put("/api/v1/users/me/decks/" + firstId + "/attack"), token).andExpect(status().isOk());
+		jdbc.update("update collection_card set quantity = 1 where card_id = ?", c.lava.get(0));
+		authed(get("/api/v1/users/me/decks/" + firstId), token)
+				.andExpect(jsonPath("$.status").value("INVALID"))
+				.andExpect(jsonPath("$.isAttackDeck").value(true));
+		authed(get("/api/v1/users/me"), token).andExpect(jsonPath("$.attackDeckId").value(firstId));
+
+		authed(delete("/api/v1/users/me/decks/" + firstId + "/attack"), token)
+				.andExpect(status().isNoContent());
+		authed(get("/api/v1/users/me"), token).andExpect(jsonPath("$.attackDeckId").doesNotExist());
+	}
+
+	@Test
 	void savesAtMostTwentyDecks() throws Exception {
 		Catalog c = newCatalog();
 		String token = newPlayer(c);
@@ -217,6 +261,8 @@ class DeckIntegrationTest {
 		long deckId = ((Number) JsonPath.read(created, "$.id")).longValue();
 		authed(get("/api/v1/users/me/decks/" + deckId), other).andExpect(status().isNotFound());
 		authed(delete("/api/v1/users/me/decks/" + deckId), other).andExpect(status().isNotFound());
+		authed(put("/api/v1/users/me/decks/" + deckId + "/attack"), other)
+				.andExpect(status().isNotFound());
 	}
 
 	// ------------------------------------------------------------------ fixtures

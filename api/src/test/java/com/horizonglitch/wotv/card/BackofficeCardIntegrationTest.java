@@ -28,15 +28,15 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * Card routes of the backoffice (api-contract-draft/07-backoffice.md) on the real catalog of V5. Every card a test
- * creates is deleted afterwards, so the other tests keep seeing the 66 cards of slot 1. The balance checks use Gem:
- * other tests add cards to the elemental factions, so only Gem keeps the 6 cards of slot 1 in every run.
+ * Card routes of the backoffice (api-contract-draft/07-backoffice.md) on the seeded catalog. Every card a test
+ * creates is deleted afterwards, so the other tests keep seeing the 100 seeded cards. Balance checks use Gem, which
+ * has eight cards across slots 1 and 2.
  */
 @SpringBootTest
 class BackofficeCardIntegrationTest {
 
 	private static final String PASSWORD = "Password123!";
-	/** An image of slot 1 in the Gem folder: test cards reuse it, since the backoffice does not upload images. */
+	/** An image in the Gem folder: test cards reuse it, since the backoffice does not upload images. */
 	private static final String GEM_IMAGE = "/cards/gem/adamantis";
 
 	@Autowired
@@ -91,7 +91,7 @@ class BackofficeCardIntegrationTest {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.items[0].name").value("Basilith"))
 				.andExpect(jsonPath("$.items[0].atkShare").value(50.0))
-				.andExpect(jsonPath("$.items[5].name").value("Adamantis"));
+				.andExpect(jsonPath("$.items[7].name").value("Adamantis"));
 		mvc.perform(get("/api/v1/backoffice/cards").param("sort", "power").header("Authorization", bearer()))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.fieldErrors[0].code").value("SORT_INVALID"));
@@ -101,8 +101,8 @@ class BackofficeCardIntegrationTest {
 	void theBalanceShowsBandsAverageAndCardsOutside() throws Exception {
 		mvc.perform(get("/api/v1/backoffice/factions/{id}/balance", factionId("Gem")).header("Authorization", bearer()))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.activeCards").value(6))
-				.andExpect(jsonPath("$.averageAtkShare").value(45.2))
+				.andExpect(jsonPath("$.activeCards").value(8))
+				.andExpect(jsonPath("$.averageAtkShare").value(44.6))
 				.andExpect(jsonPath("$.averageOk").value(true))
 				.andExpect(jsonPath("$.bands[2].from").value(25.0))
 				.andExpect(jsonPath("$.bands[2].required").value(90))
@@ -136,7 +136,7 @@ class BackofficeCardIntegrationTest {
 
 	@Test
 	void aCardThatBreaksTheBalanceIsRefused() throws Exception {
-		// 24/4 is 85.7%: one card in seven outside the widest band, so only 85.7% of Gem inside it.
+		// 24/4 is 85.7%: one card in nine outside the widest band, so only 88.9% of Gem inside it.
 		create(uniqueCardName(), "Gem", "Elect", 24, 4, GEM_IMAGE)
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value("CARD_UNBALANCED"))
@@ -183,7 +183,7 @@ class BackofficeCardIntegrationTest {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.valid").value(false))
 				.andExpect(jsonPath("$.errors[*].code", hasItem("CARD_UNBALANCED")))
-				.andExpect(jsonPath("$.balanceAfter.activeCards").value(7))
+				.andExpect(jsonPath("$.balanceAfter.activeCards").value(9))
 				.andExpect(jsonPath("$.balanceAfter.bands[2].ok").value(false));
 		mvc.perform(post("/api/v1/backoffice/cards/validate").header("Authorization", bearer())
 				.contentType(MediaType.APPLICATION_JSON).content(cardJson(null, name, "Gem", "Elect", 13, 15, GEM_IMAGE)))

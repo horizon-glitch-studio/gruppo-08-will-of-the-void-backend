@@ -114,13 +114,16 @@ public class DeckService {
 		return view(saveChecked(deck), player);
 	}
 
-	/** Deleting the defense deck leaves the player without one (the foreign key sets it to null). */
+	/** Deleting a selected deck clears its defense and attack preferences. */
 	@Transactional
 	public void delete(long playerId, long deckId) {
-		Player player = players.getActive(playerId);
+		Player player = players.lockById(playerId);
 		Deck deck = owned(playerId, deckId);
 		if (isDefense(player, deck)) {
 			player.setDefenseDeck(null);
+		}
+		if (isAttack(player, deck)) {
+			player.setAttackDeck(null);
 		}
 		decks.delete(deck);
 	}
@@ -146,6 +149,30 @@ public class DeckService {
 		Deck deck = owned(playerId, deckId);
 		if (isDefense(player, deck)) {
 			player.setDefenseDeck(null);
+		}
+	}
+
+	/** Only a VALID deck can become the preferred attack deck. */
+	@Transactional
+	public DeckResponses.DeckView setAttack(long playerId, long deckId) {
+		Player player = players.lockById(playerId);
+		Deck deck = owned(playerId, deckId);
+		DeckRules.Result result = check(deck, playerId);
+		deck.setStatus(result.status());
+		if (result.status() != DeckStatus.VALID) {
+			throw new ApiException(HttpStatus.CONFLICT, "ATTACK_DECK_INVALID",
+					"Only a valid deck can be the preferred attack deck.");
+		}
+		player.setAttackDeck(deck);
+		return view(deck, player);
+	}
+
+	@Transactional
+	public void removeAttack(long playerId, long deckId) {
+		Player player = players.lockById(playerId);
+		Deck deck = owned(playerId, deckId);
+		if (isAttack(player, deck)) {
+			player.setAttackDeck(null);
 		}
 	}
 
@@ -310,7 +337,7 @@ public class DeckService {
 				.toList();
 		return new DeckResponses.DeckView(deck.getId(), deck.getName(), result.status(), cards,
 				deck.getCoverCard() == null ? null : deck.getCoverCard().getId(), result.totalCards(),
-				isDefense(player, deck), deck.getUpdatedAt(), result.violations());
+				isDefense(player, deck), isAttack(player, deck), deck.getUpdatedAt(), result.violations());
 	}
 
 	private Deck owned(long playerId, long deckId) {
@@ -321,6 +348,11 @@ public class DeckService {
 	private static boolean isDefense(Player player, Deck deck) {
 		return player.getDefenseDeck() != null && deck.getId() != null
 				&& deck.getId().equals(player.getDefenseDeck().getId());
+	}
+
+	private static boolean isAttack(Player player, Deck deck) {
+		return player.getAttackDeck() != null && deck.getId() != null
+				&& deck.getId().equals(player.getAttackDeck().getId());
 	}
 
 	private static DeckCard deckCard(Deck deck, Card card, int quantity) {
