@@ -37,4 +37,5 @@ apply_edits*.sh
 *.bak
 
 #Load Tests
-load-tests/results/
+load-tests/results/*
+!load-tests/results/.gitkeep
