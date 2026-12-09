@@ -1,228 +1,160 @@
-# Load test Will of the Void con k6
+# Will of the Void backend load tests with k6
 
-Misura quante richieste al secondo regge il backend prima di violare le soglie, su due scenari:
+Measures how many requests per second the backend can sustain before violating thresholds, across two scenarios:
 
-- `register`: solo registrazioni (caso peggiore: BCrypt + transazione lunga).
-- `realistic`: utenti pre-registrati in `setup()`; ogni iterazione fa login → profile → decks → accettazione
-  sfide ricevute → opponents → battaglia QUICK → risultato.
+- `register`: registrations only (worst case: BCrypt + long transaction).
+- `realistic`: users pre-registered in `setup()`; each iteration performs login → profile → decks → accept received challenges → opponents → QUICK battle → result.
 
-Backend, PostgreSQL e k6 girano sulla stessa macchina: tutti i valori assoluti valgono per quella macchina.
+Backend, PostgreSQL and k6 run on the same machine: all absolute values apply to that machine only.
 
-## Struttura
+## Structure
 
 ```
 load-tests/
 ├── k6/
 │   ├── Dockerfile
-│   └── wotv-load-test.js     # script k6
-├── results/                  # una sottocartella per run (montata nel container come /results)
+│   └── wotv-load-test.js     # k6 script
+├── results/                  # one subfolder per run (mounted into the container as /results)
 ├── docker-compose.k6.yml
-├── run-k6.ps1                # lancia un run: profili di risorse, CPU, commit, log
+├── run-k6.ps1                # runs a test: resource profiles, CPU sampling, commit, logs
 └── README.md
 ```
 
-## Prerequisiti
+## Execution
 
-Backend in esecuzione e raggiungibile da k6:
+The recommended way is `run-k6.ps1`: it clears and explicitly sets all environment variables, creates the results
+folder, samples container CPU every 5 s and counts `StaleObjectStateException` in the backend logs.
 
-```powershell
-# dalla cartella del backend
-docker compose --profile app up -d
-```
-
-Il backend risponde su `http://localhost:8080`; dal container k6 è `http://host.docker.internal:8080`.
-
-## Esecuzione
-
-Il modo consigliato è `run-k6.ps1`: azzera e imposta esplicitamente tutte le variabili d'ambiente (utile nei
-terminali di Cline/Copilot, che le ereditano), crea la cartella dei risultati, campiona la CPU dei container
-ogni 5 s e conta le `StaleObjectStateException` nei log del backend.
+**Before each run**, recreate the stack so every run starts from an empty database and without limits left by a
+previous run. From the backend root (where `compose.yaml` is). **`-v` deletes the database volume**: use it only on
+a development database with nothing to keep.
 
 ```powershell
+docker compose --profile "*" down -v
+docker compose --profile app up -d --build
 cd load-tests
-
-# controllo rapido con pochi utenti
-.\run-k6.ps1 -Scenario realistic -Pool 5 -Levels 30 -Plateau 30 -Defense 0 -Label check
-
-# un livello, plateau lungo, senza abort (dati per il report)
-.\run-k6.ps1 -Scenario realistic -Levels 100 -Plateau 180 -Defense 1 -Abort 0 -Label L100-r1
-.\run-k6.ps1 -Scenario register  -Levels 100 -Plateau 180 -Abort 0 -Label L100-r1
 ```
 
-Senza lo script, la cartella dei risultati **va creata a mano prima del run** (k6 non la crea) e va passata con
-`RUN_DIR`:
+The backend answers on `http://localhost:8080`; from the k6 container it is `http://host.docker.internal:8080`
+(`BASE_URL`). Wait until it has started before launching a run.
+
+Then run one of the following, resetting again before the next one (a run takes about 6–7 minutes):
 
 ```powershell
-New-Item -ItemType Directory -Force results\2026-12-04-realistic-prova | Out-Null
-$env:SCENARIO='realistic'; $env:LEVELS='80,90,100'; $env:PLATEAU='60'; $env:DEFENSE='0'; $env:RUN_DIR='2026-12-04-realistic-prova'
-docker compose -f docker-compose.k6.yml up --build --exit-code-from k6
+# unlimited backend, search for the breakpoint
+.\run-k6.ps1 -Profile unlimited -Scenario realistic -Pool 150 -Levels 10,20,40,60,80 -Plateau 40 -Defense 1 -Abort 0 -Label unlimited
+
+# Render free plan emulation (levels are 0.2, 0.4, 0.6, 0.8 iter/s)
+.\run-k6.ps1 -Profile render-free -Scenario realistic -Pool 20 -RateUnit 10 -Levels 2,4,6,8 -Plateau 60 -Defense 1 -Abort 0 -SetupTimeout 600s -Label render-free
 ```
 
-Se la cartella non esiste, la tabella compare comunque in console ma i file non vengono scritti.
+k6 exits with code 99 when a global threshold is crossed. With `-Abort 0` this is expected, because the run goes through
+the level that violates the criteria; the verdict per level is in `summary.csv`.
 
-### Variabili
+The limits of the `render-free` profile stay on the backend container after the run: see below for how to remove them.
 
-| Variabile | Default | Significato |
+### Variables
+
+| Variable | Default | Meaning |
 |---|---|---|
-| `SCENARIO` | `realistic` | `register` o `realistic` |
-| `LEVELS` | livelli di default | iterazioni/s per gradino, es. `80,90,100,110` (prima di `RATE_SCALE`) |
-| `PLATEAU` | `30` | secondi di ogni plateau (prima di ogni plateau c'è una rampa di 20 s) |
-| `RATE_UNIT` | `1` | secondi a cui si riferiscono i `LEVELS`. `10` con `LEVELS=5,10` significa 0,5 e 1 iterazioni/s: serve quando il backend è così limitato da reggere circa 1 iterazione/s |
-| `SETUP_TIMEOUT` | `300s` | tempo concesso a `setup()`; con un backend molto limitato la pre-registrazione è lenta (BCrypt), alzalo o riduci `POOL` |
-| `POOL` | `300` | utenti registrati in `setup()` (solo `realistic`) |
-| `RATE_SCALE` | `1` | moltiplicatore dei livelli |
-| `DEFENSE` | `0` | `1`: `setup()` imposta il defense deck di ogni utente del pool, quindi gli attacchi diventano `PLAYED`. `0`: gli attacchi creano sfide `PENDING` che lo script accetta |
-| `ABORT` | `1` | `1`: il run si ferma alla prima soglia violata. `0`: percorre tutti i livelli |
-| `RUN_LABEL` | vuoto | suffisso della cartella; usarne uno diverso a ogni run |
-| `RUN_DIR` | `<data UTC>-<scenario>[-<label>]` | nome completo della cartella (lo imposta `run-k6.ps1`) |
-| `BASE_URL` | `http://host.docker.internal:8080` | indirizzo del backend |
+| `SCENARIO` | `realistic` | `register` or `realistic` |
+| `LEVELS` | default levels | iterations per second per step, e.g. `80,90,100,110` (before `RATE_SCALE`) |
+| `PLATEAU` | `30` | seconds of each plateau (a 20 s ramp precedes every plateau) |
+| `RATE_UNIT` | `1` | seconds that `LEVELS` refer to. `10` with `LEVELS=5,10` means 0.5 and 1 iteration per second: useful when the backend is so limited it sustains about 1 iteration/s |
+| `SETUP_TIMEOUT` | `300s` | time allowed for `setup()`; on a very limited backend pre-registration is slow (BCrypt), increase it or reduce `POOL` |
+| `POOL` | `300` | users pre-registered in `setup()` (`realistic` only) |
+| `RATE_SCALE` | `1` | multiplier of all levels |
+| `DEFENSE` | `0` | `1`: `setup()` sets the defense deck of every pool user, so attacks become `PLAYED`. `0`: attacks create `PENDING` challenges that the script accepts |
+| `ABORT` | `1` | `1`: the run stops at the first violated threshold. `0`: runs all levels to the end |
+| `RUN_LABEL` | empty | suffix of the results folder; use a different one for every run |
+| `RUN_DIR` | `<UTC date>-<scenario>[-<label>]` | full folder name (set by `run-k6.ps1`) |
+| `BASE_URL` | `http://host.docker.internal:8080` | backend address |
 
-## Profili di risorse (limitare CPU e RAM del backend)
+## Resource profiles (limiting backend CPU and RAM)
 
-`run-k6.ps1 -Profile ...` limita il container del backend a delle costanti, definite in cima allo script. I valori
-sono i piani di calcolo di Render (documentazione consultata il 04/12/2026):
+`run-k6.ps1 -Profile ...` limits the backend container to fixed constants, defined at the top of the script. Values
+match Render compute plans:
 
-| Profilo | CPU | RAM | Piano Render |
+| Profile | CPU | RAM | Render plan |
 |---|---|---|---|
-| `none` (default) | non tocca nulla | | |
-| `unlimited` | nessun limite | | |
-| `render-free` | 0,1 | 512 MB | web service `free` |
-| `render-starter` | 0,5 | 512 MB | `0.5c-512mb` |
-| `render-standard` | 1 | 2 GB | `1c-2g` |
+| `unlimited` | no limit | no limit | - |
+| `render-free` | 0.1 | 512 MB | free |
 
-Il database di produzione è su **Neon (piano free)**, non su Render. Neon free non ha una dimensione fissa: la compute
-parte da 0,25 CU (0,25 vCPU, 1 GB) e scala fino a 2 CU (2 vCPU, circa 8 GB) sotto carico, e si spegne dopo 5 minuti
-di inattività. Per il Postgres **locale** `-PostgresProfile` offre quindi due estremi: `neon-min` (0,25 CPU / 1 GB),
-`neon-max` (2 CPU), più `unlimited` per togliere i limiti. Di default (`none`) non viene toccato. Con il backend a
-0,1 CPU il database non è il collo di bottiglia (il costo è quasi tutto BCrypt), quindi la scelta incide poco.
-
-I limiti sono applicati con `docker update` e il container viene **riavviato**: la JVM legge CPU e memoria solo
-all'avvio (dimensione dell'heap, scelta del GC, numero di thread). Dopo il riavvio lo script aspetta che il backend
-risponda (fino a `-StartupTimeoutSeconds`, 600 s: con 0,1 CPU l'avvio dura minuti). I limiti realmente attivi, letti
-da Docker, finiscono in `meta.txt`. Per tornare alla situazione normale senza lanciare un altro test:
+Limits are applied with `docker update` and the container is **restarted**: the JVM reads CPU and memory limits only
+at startup (heap size, GC choice, thread count). After restart the script waits for the backend to answer (up to
+`-StartupTimeoutSeconds`, 600 s: with 0.1 CPU startup takes minutes). The limits actually in force, read from Docker,
+are written to `meta.txt`. To return to normal without launching another test:
 
 ```powershell
 docker compose --profile app up -d --no-build --force-recreate postgresdb backend
 ```
 
-In alternativa, ricrea i container dai rispettivi compose.
+Alternatively, recreate the containers with the reset commands above.
 
-```powershell
-.\run-k6.ps1 -Profile render-free -RateUnit 10 -Levels 2,4,6,8,10,12 -Plateau 180 -Defense 1 -Abort 0 -Label free-r1
-```
+With 0.1 CPU the default levels all fail: use low levels with `-RateUnit 10` (for example `-Levels 2,4,6,8` means
+0.2–0.8 iterations per second). At these rates a plateau has few iterations, so longer plateaus give steadier
+percentiles.
 
-Livelli: con 0,1 CPU i livelli di default falliscono tutti. Dal costo misurato nel controllo rapido (circa 95 ms di CPU
-per iterazione, da 4 campioni, quindi una stima) il massimo teorico è intorno a 1 iterazione/s: i livelli sopra
-sono 0,2-1,2 iter/s. Mantieni plateau lunghi (180 s o più), perché a questi rate hai pochi campioni e il p99 è fragile.
+## How measurements work
 
-Cose da sapere:
+Every request is tagged with `level` (target rate of the step) and `phase` (`ramp` or `plateau`). The final summary
+uses **only the plateau**, one row per level: the ramp does not pollute percentiles.
 
-- **Memoria.** Senza limiti il backend occupava già circa 660-700 MiB nel controllo rapido, più dei 512 MB del piano.
-  Con il limite, la JVM usa i parametri di heap che ha l'immagine (`-Xmx`, `MaxRAMPercentage`): per un confronto
-  onesto devono essere gli stessi che usa Render. `events.txt` riporta `oom_killed` e i riavvii: se `oom_killed=true`
-  il run non è valido.
-- **Il limite CPU di Docker non è identico a quello di Render.** Docker applica una quota rigida (CFS) che introduce
-  pause di latenza; Render condivide una CPU. È un'approssimazione del piano, non una replica.
-- **Non è simulato in locale:** spegnimento e cold start del piano free dopo inattività, latenza di rete tra backend
-  e Neon, latenza tra client e server, e il fatto che k6 e Postgres siano sulla stessa macchina (k6 non è limitato).
-- **Warm-up.** Con 0,1 CPU il JIT impiega molto: scarta un primo run breve (o ripeti il run) prima di quelli da
-  riportare, e dichiaralo.
+A level is **sustained** if, in the plateau, all of the following hold:
 
-## Test contro il deploy reale (Render + Neon)
-
-Il test locale non vede la **latenza di rete** tra backend e database: in produzione ogni query fa un viaggio verso
-Neon, quindi ogni transazione tiene occupata più a lungo una delle 10 connessioni Hikari, e il pool può diventare il
-limite prima della CPU. Per validare il modello locale, fai un run breve contro l'URL pubblico:
-
-```powershell
-.\run-k6.ps1 -BaseUrl https://<il-tuo-servizio>.onrender.com -Scenario realistic -Pool 60 -RateUnit 10 `
-  -Levels 4,6,8,10 -Plateau 180 -Defense 1 -Abort 1 -SetupTimeout 900s -Label deploy-r1
-```
-
-Il confronto più utile per il report: **prevedi** la capacità con il profilo `render-free` in locale, poi **misurala**
-sul deploy e commenta la differenza (rete, cold start, CPU condivisa).
-
-Attenzioni:
-
-- **Non usare il database di produzione.** I run creano utenti `k6_` e riempiono lo storage. Crea un progetto (o un
-  branch) Neon dedicato ai test e punta lì una copia del backend, oppure usa un servizio Render separato. Se il piano
-  lo permette, un progetto a parte ha anche le proprie ore di compute.
-- **Quote di Neon free.** Il piano include 100 CU-ore di compute al mese e 5 GB di egress per progetto; raggiunto un
-  limite mensile la compute viene sospesa fino al mese dopo. Un run su un progetto di produzione potrebbe quindi
-  spegnere l'app. Controlla i valori correnti nella console di Neon.
-- **Cold start.** Dopo inattività il servizio Render free e la compute di Neon (5 minuti) si risvegliano: manda qualche
-  richiesta a mano prima di misurare, o scarta il primo run.
-- **La latenza include internet** (k6 gira sul tuo PC): misura la latenza di base con una richiesta leggera e
-  dichiarala.
-- **Non c'è CPU di Render nei dati locali.** `cpu.csv` conterrà solo k6; la CPU del servizio si legge dalle metriche
-  della dashboard di Render.
-- **`setup()` è lento a 0,1 CPU**: ogni registrazione e ogni login costano BCrypt, circa un secondo l'uno; usa un
-  `POOL` piccolo e `-SetupTimeout` alto. Un pool piccolo limita anche le battaglie (vedi sopra).
-- Controlla i termini d'uso di Render e Neon sui test di carico prima di lanciarli.
-
-## Come viene misurato
-
-Ogni richiesta è marcata con `level` (iterazioni/s del gradino) e `phase` (`ramp` o `plateau`). Il riepilogo finale
-usa **solo il plateau**, una riga per livello: la rampa non sporca le percentili.
-
-Un livello è **sostenuto** se, nel plateau, valgono tutte:
-
-- errori HTTP < 1%
+- HTTP errors < 1%
 - p95 < 2000 ms
-- iterazioni avviate ≥ 97% del target (se k6 non riesce a partire in orario, il sistema o il generatore sono saturi)
+- started iterations ≥ 97% of target (if k6 cannot start iterations on time, the system or the load generator is saturated)
 
-Il **breakpoint** è il primo livello che viola un criterio; la **capacità sostenuta** è l'ultimo che li rispetta.
-Le soglie globali (`http_req_failed`, `http_req_duration`) restano con `abortOnFail` quando `ABORT=1`.
+The **breakpoint** is the first level that violates a criterion; the **sustained capacity** is the last one that
+respects them. Global thresholds (`http_req_failed`, `http_req_duration`) remain with `abortOnFail` when `ABORT=1`.
 
-Per il report usa **req/s, p95/p99 ed errori**, non i VU (con `ramping-arrival-rate` i VU sono una conseguenza
-della latenza, non un parametro del carico).
+For the report use **req/s, p95/p99 and errors**, not VU (with `ramping-arrival-rate` VUs are a consequence of
+latency, not a load parameter).
 
 ## Output
 
-In `results/<data>-<scenario>[-<label>]/`:
+In `results/<date>-<scenario>[-<label>]/`:
 
-| File | Contenuto |
+| File | Content |
 |---|---|
-| `summary.csv` | una riga per livello: `level_target_iter_s`, `achieved_iter_s`, `achieved_pct`, `req_s`, `requests`, `error_pct`, `p50_ms`, `p95_ms`, `p99_ms`, `dropped_iterations_run`, `sustained`, `plateau_start_utc`, `plateau_end_utc`, e i contatori `battles_*` (solo `realistic`) |
-| `endpoints.csv` | una riga per livello ed endpoint: richieste, errori %, p50/p95/p99 |
-| `run.txt` | configurazione, criteri, ultimo livello sostenuto, primo violato, esito delle soglie, finestre dei plateau |
-| `raw-summary.json` | riepilogo completo di k6, solo per ricalcolare qualcosa (si può non consegnare) |
-| `cpu.csv` | `run-k6.ps1`: campioni di CPU % e memoria per container, timestamp UTC |
-| `meta.txt`, `events.txt` | `run-k6.ps1`: commit, CPU di Docker, righe `StaleObjectStateException`, exit code di k6 |
+| `summary.csv` | one row per level: `level_target_iter_s`, `achieved_iter_s`, `achieved_pct`, `req_s`, `requests`, `error_pct`, `p50_ms`, `p95_ms`, `p99_ms`, `dropped_iterations_run`, `sustained`, `plateau_start_utc`, `plateau_end_utc`, and `battles_*` counters (`realistic` only) |
+| `endpoints.csv` | one row per level and endpoint: requests, error %, p50/p95/p99 |
+| `run.txt` | configuration, criteria, last sustained level, first violated level, threshold outcome, plateau windows |
+| `raw-summary.json` | full k6 summary, only to recompute something (can be omitted from delivery) |
+| `cpu.csv` | `run-k6.ps1`: CPU % and memory samples per container, UTC timestamps |
+| `meta.txt`, `events.txt` | `run-k6.ps1`: commit, Docker CPU, `StaleObjectStateException` lines, k6 exit code |
 
-La CPU media nel plateau si calcola da `cpu.csv` filtrando tra `plateau_start_utc` e `plateau_end_utc` (stesso fuso,
-UTC). Il costo di CPU per operazione è CPU totale usata (in core, `%/100`) ÷ `req_s`.
+Average CPU in the plateau is calculated from `cpu.csv` filtering between `plateau_start_utc` and
+`plateau_end_utc` (same timezone, UTC). CPU cost per operation is total CPU used (in cores, `%/100`) ÷ `req_s`.
 
-## Trovare il breakpoint
+A run is not valid if `events.txt` shows `oom_killed=true` (backend killed by the memory limit), if `ABORT=1` left the
+last level partial, or if `run.txt` lists levels without plateau data (run aborted or `setup()` failed).
 
-1. Giro grossolano a gradini, plateau da 60 s: `-Levels 40,60,80,100,120 -Abort 0`.
-2. Dal primo livello con `sustained=no`, zoom stretto: `-Levels 90,95,100,105,110`.
-3. Sul livello critico, plateau lungo (`-Plateau 180`) e **3 ripetizioni** (`-Label L100-r1`, `r2`, `r3`). Riporta la variabilità.
-4. Per vedere il ginocchio, disegna p95 contro `req_s` dalle righe di `summary.csv`.
+## Finding the breakpoint
 
-Esperimento sull'hardware: ripeti la ricerca limitando le CPU di Docker (3, 6, 12) e confronta le capacità.
+1. Coarse sweep at steps, 60 s plateaus: `-Levels 40,60,80,100,120 -Abort 0`.
+2. From the first level with `sustained=no`, tight zoom: `-Levels 90,95,100,105,110`.
+3. At the critical level, use a long plateau (`-Plateau 180`) and a few repetitions with different labels
+   (`-Label L100-r1`, `r2`, `r3`) to see the variability.
+4. To see the knee, plot p95 against `req_s` from the rows of `summary.csv`.
 
-## Cose da sapere
+### Things to know
 
-- **`ABORT=1` lascia l'ultimo livello parziale**: il run si ferma a metà plateau, quindi `achieved_pct` e `req_s`
-  di quella riga sono sottostimati. Per dati puliti usa `ABORT=0` o un run per livello.
-- **`dropped_iterations` è del run intero** (rampa compresa), non del livello: k6 non lo associa ai tag. Per
-  livello guarda `achieved_pct`. Per un valore pulito, un run per livello.
-- `req_s` = richieste delle iterazioni avviate nel plateau ÷ secondi di plateau: ai bordi è un'approssimazione.
-- Se `LEVELS` contiene due volte lo stesso valore, le righe di quel livello si fondono.
-- **`DEFENSE=1`**: `PUT /api/v1/users/me/decks/{id}/defense` è inviato senza body (assunzione da verificare sul
-  backend). Se non è accettato, `setup()` si ferma subito stampando status e body. Dopo un controllo con pochi
-  utenti, `battles_played` deve essere > 0.
-- Ogni run registra `POOL` nuovi utenti `k6_xxxxxx` e non li cancella. Pulizia periodica del DB di sviluppo,
-  con `starts_with(username, 'k6_')` (l'underscore in un `LIKE` è un jolly) e controllando le tabelle collegate.
-- Il login non richiede la verifica email; la mail esiste solo nel log del backend.
-- Il pool è piccolo rispetto alla tabella `player` reale: il costo di `ORDER BY random()` in
-  `findQuickCandidates` non emerge con pochi giocatori.
-- Il backend risponde a un POST di sfida con `409 BATTLE_ALREADY_PENDING` quando serve: non è un errore
+- **`ABORT=1` leaves the last level partial:** the run stops mid-plateau, so `achieved_pct` and `req_s` on that row
+  are underestimated. For clean data use `ABORT=0` or one run per level.
+- **`dropped_iterations` refers to the whole run** (ramp included), not to the level: k6 does not associate it with
+  tags. Per level, look at `achieved_pct`. For a clean value, one run per level.
+- `req_s` = requests of iterations started in the plateau ÷ plateau seconds: at the edges it is an approximation.
+- If `LEVELS` contains the same value twice, rows for that level merge.
+- **`DEFENSE=1`:** `PUT /api/v1/users/me/decks/{id}/defense` is sent without a body. If it is not accepted, `setup()` stops immediately printing status and
+  body. After a check with few users, `battles_played` must be > 0. With `DEFENSE=0` most iterations may skip the
+  battle (`battles_skipped_no_opponent`), so the battle endpoints are barely exercised.
+- Every run registers `POOL` new `k6_xxxxxx` users and does not delete them, and leftover users change the results.
+  Start each run from an empty database (see Execution), or clean periodically with
+  `starts_with(username, 'k6_')` (underscore in a `LIKE` is a wildcard), checking related tables.
+- Login does not require email verification; the email exists only in the backend log.
+- The pool is small compared to the real `player` table: the cost of `ORDER BY random()` in `findQuickCandidates`
+  does not emerge with few players.
+- The backend answers a challenge POST with `409 BATTLE_ALREADY_PENDING` when appropriate: it is not an error
   (`battles_conflict_pending`).
-
-## Limiti da dichiarare nel report
-
-Tutto sulla stessa macchina (k6, backend e Postgres si contendono la CPU), database di sviluppo, email solo nel log,
-hardware specifico, strength di BCrypt di produzione. Il costo di CPU per operazione è la grandezza che si trasferisce
-ad altro hardware; il valore assoluto del breakpoint no.
