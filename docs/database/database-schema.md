@@ -2,7 +2,27 @@
 
 The database runs on PostgreSQL 17 and has 31 tables, split into 8 views. Each view shows one area of the game and the relationships between its tables.
 
-The schema source is [`schema.sql`](schema.sql): every table declares its own foreign keys, and the unique indexes at the end enforce game rules such as case-insensitive usernames and one registration bonus per player. The initial Flyway migration is [`V1__init.sql`](../../api/src/main/resources/db/migration/V1__init.sql), a copy of this file in the `api` module, read from the classpath. Once applied, do not edit it: every later change goes into a new `V2__...sql` migration in the same folder.
+The current PostgreSQL export is [`dump_database.sql`](dump_database.sql). It contains the schema, indexes, constraints, seed data and Flyway history; it is a snapshot, not a migration or a schema-only export. [`V1__init.sql`](../../api/src/main/resources/db/migration/V1__init.sql) creates the initial schema, and the numbered migrations in the same directory build the current database. Once applied, a migration is never edited: every later change goes into a new `V__.sql` migration.
+
+## Migration history
+
+The live database is built from `V1__init.sql` and the migrations that follow it:
+
+| Migration | Change |
+| --- | --- |
+| `V1__init.sql` | Creates the 31-table initial schema. |
+| `V2__reference_data.sql` | Adds factions, faction advantages, rarities and the standard pack configuration. |
+| `V3__initialize_season_and_email_bonus.sql` | Starts the first four-week season and adds the `EMAIL_BONUS` transaction rule and uniqueness constraint. |
+| `V4__track_player_activity.sql` | Adds `last_active_at` and `comeback_eligible` for activity and comeback-bonus rules. |
+| `V5__add_cards_slot_1.sql` | Adds card image-alt text and seeds the first set of cards. |
+| `V6__seed_avatars.sql` | Seeds the initial selectable avatars. |
+| `V7__admin_grant_shards.sql` | Adds `ADMIN_GRANT` and `ADMIN_REFILL` Shard transaction reasons and their constraints. |
+| `V8__add_starter_deck.sql` | Adds starter-deck catalog data and gives every existing player a starter deck and its cards. |
+| `V9__replace_avatar_assets_with_webp.sql` | Converts avatar asset paths to WebP-ready bases and adds two more avatars. |
+| `V10__add_deck_cover_card.sql` | Adds `deck.cover_card_id` and an on-delete-set-null foreign key to `card`. |
+| `V11__add_automatic_defense_setting.sql` | Adds `player_settings.automatic_defense`, defaulting to `true`. |
+| `V12__add_preferred_attack_deck.sql` | Adds `player.attack_deck_id` and its foreign key to the preferred attack deck. |
+| `V13__add_cards_slot_2.sql` | Seeds the second set of cards and their image metadata. |
 
 | Area | Tables | Contents |
 | --- | --- | --- |
@@ -91,6 +111,7 @@ erDiagram
         boolean reduce_motion
         boolean reduce_transparency
         boolean show_text_labels
+        boolean automatic_defense
         timestamptz updated_at
     }
     player_token {
@@ -237,6 +258,7 @@ erDiagram
     deck {
         bigint id PK
         bigint player_id FK
+        bigint cover_card_id FK
         varchar(100) name
         varchar(12) status
         timestamptz created_at
@@ -264,6 +286,7 @@ erDiagram
 | player → memory_archive.player_id | 1 → 0..N | The player's departed Wanderers: visible but not playable. |
 | card → memory_archive.card_id | 1 → 0..N | The same Wanderer can leave and come back several times: each stay is a row, so the key is an `id`. |
 | player → deck.player_id | 1 → 0..N | A player can save any number of decks; each deck has one owner. Deck names are unique per player (`uq_deck_player_name`). |
+| card → deck.cover_card_id | 0..N → 0..1 | A card can be the cover of many decks, while a deck has at most one cover card. Deleting or removing a cover card sets the column to null. |
 | deck → deck_card.deck_id | 1 → 1..N | The deck's cards with their copies. Deleting a deck deletes its rows. |
 | card → deck_card.card_id | 1 → 0..N | A card can appear in many decks. With the relationship above, it forms a many-to-many between decks and cards. |
 

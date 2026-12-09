@@ -4,7 +4,7 @@ import java.util.List;
 
 /**
  * One event of the match log. Every record has exactly the fields of the matching event in
- * battle-viewer.schema.json, with the same names and order, so the API can serialize the list as
+ * battle-viewer/battle-viewer.schema.json, with the same names and order, so the API can serialize the list as
  * {@code events} without mapping. {@code type} is the discriminator required by the schema.
  */
 public sealed interface MatchEvent {

@@ -2,16 +2,6 @@
 
 Backend for **Will of the Void**, a digital collectible card game developed as part of the Laboratorio Integrato (Group 08).
 
-Team: Mondir Badaoui, Gianluca Salzarulo, Simone Albanese\
-Stack: Java 25, Spring Boot 4.1.3, PostgreSQL 17.
-
-## Documentation
-
-- [Tech stack](docs/tech-stack.md): technologies and dependencies, with the reasons behind each choice.
-- [Database schema](docs/database/database-schema.md): 31 tables grouped into 8 areas, with Mermaid diagrams and relationships.
-- [SQL schema](docs/database/schema.sql): PostgreSQL schema reference. The initial Flyway migration is [`V1__init.sql`](api/src/main/resources/db/migration/V1__init.sql), a copy of this file.
-- [Game engine schema](docs/game-engine-schema.md): how the server simulates a match, from input to result, with Mermaid diagrams.
-
 ## Project structure
 
 Maven multi-module project:
@@ -77,6 +67,16 @@ The `maven` service of `compose.yaml` holds JDK 25 and runs the Maven wrapper on
 
 Set both `BREVO_API_KEY` and `MAIL_FROM` to send verification and password-reset emails through Brevo. `MAIL_FROM` must be a sender address verified in Brevo. If neither variable is set, the API logs email links for local development; setting only one prevents the API from starting.
 
+## Documentation
+
+- [API Contract](docs/api-contract/): implemented REST API routes, request/response conventions, authentication, and domain endpoints.
+- [Battle Viewer](docs/battle-viewer/): replay JSON schema and two examples, validated by the engine and API tests.
+- [Database](docs/database/): PostgreSQL 17 schema, table relationships, Mermaid diagrams, and migration reference.
+- [Game Engine](docs/game-engine-schema.md): match simulation architecture, card lifecycle, and battle resolution rules.
+- [Load Tests](load-tests/README.md): how to run the scenarios; see the [results summary](load-tests/summary.md) for measured capacity, key findings and limitations.
+- [Swagger](docs/swagger-docs.html): generated interactive reference for the backend API.
+- [Tech Stack](docs/tech-stack.md): technologies, dependencies, architecture choices, and the reasons behind them.
+
 ## Links
 
 - [Frontend repository](https://github.com/horizon-glitch-studio/gruppo-08-will-of-the-void-frontend)
@@ -84,8 +84,8 @@ Set both `BREVO_API_KEY` and `MAIL_FROM` to send verification and password-reset
 
 ## Team
 
+- Software Development: Gianluca Salzarulo @giangysalza, Mondir Badaoui @mondirbada, Simone Albanese @simonealbanese
 - Design & Web Development: Francesca Oliverio @francescaoliverio, Robert Alexandru @RobertAlexandru67, Simone Caratelli @simonecaratelli
-- Software Development: Mondir Badaoui @mondirbada, Simone Albanese @simonealbanese, Gianluca Salzarulo @giangysalza
 - Digital Strategy: Marco Barbero @MerkBerb, Samuele Restivo @samuelerestivo06, Steaven Apilado @steweapilads
 
 ---

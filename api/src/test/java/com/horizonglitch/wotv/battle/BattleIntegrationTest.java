@@ -155,7 +155,7 @@ class BattleIntegrationTest {
 				.andExpect(jsonPath("$.result.endReason").value("ENERGY_THRESHOLD")));
 
 		JsonSchema schema = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012)
-				.getSchema(Files.readString(Path.of("..", "docs", "battle-viewer.schema.json")));
+				.getSchema(Files.readString(Path.of("..", "docs", "battle-viewer", "battle-viewer.schema.json")));
 		assertThat(schema.validate(new ObjectMapper().readTree(replay))).isEmpty();
 		int finalEnergy = JsonPath.read(replay, "$.result.finalEnergyBySide.A");
 		assertThat(finalEnergy).isEqualTo(jdbc.queryForObject("select challenger_energy from battle where id = ?",

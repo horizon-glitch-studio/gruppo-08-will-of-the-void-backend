@@ -24,7 +24,7 @@
 			<artifactId>assertj-core</artifactId>
 			<scope>test</scope>
 		</dependency>
-		<!-- Test only: serialize the log and validate it against docs/battle-viewer.schema.json. -->
+		<!-- Test only: serialize the log and validate it against docs/battle-viewer/battle-viewer.schema.json. -->
 		<dependency>
 			<groupId>com.fasterxml.jackson.core</groupId>
 			<artifactId>jackson-databind</artifactId>
