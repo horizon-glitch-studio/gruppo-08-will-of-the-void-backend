@@ -76,3 +76,20 @@ The `maven` service of `compose.yaml` holds JDK 25 and runs the Maven wrapper on
 `APP_ADMIN_USERNAMES` lists the accounts that get the `ADMIN` role, the one the backoffice needs: comma-separated usernames, for example `APP_ADMIN_USERNAMES=mondir,francesca`. Register the accounts as usual, add them to the list and restart the API; the role is given at every start, and the account sees it from its next login. Removing a name does not take the role away: to do that, set `role` back to `USER` in the `player` table. No admin password is ever stored in the configuration.
 
 Set both `BREVO_API_KEY` and `MAIL_FROM` to send verification and password-reset emails through Brevo. `MAIL_FROM` must be a sender address verified in Brevo. If neither variable is set, the API logs email links for local development; setting only one prevents the API from starting.
+
+## Links
+
+- [Frontend repository](https://github.com/horizon-glitch-studio/gruppo-08-will-of-the-void-frontend)
+- [Documentation repository](https://github.com/horizon-glitch-studio/gruppo-08-will-of-the-void-docs)
+
+## Team
+
+- Design & Web Development: Francesca Oliverio @francescaoliverio, Robert Alexandru @RobertAlexandru67, Simone Caratelli @simonecaratelli
+- Software Development: Mondir Badaoui @mondirbada, Simone Albanese @simonealbanese, Gianluca Salzarulo @giangysalza
+- Digital Strategy: Marco Barbero @MerkBerb, Samuele Restivo @samuelerestivo06, Steaven Apilado @steweapilads
+
+---
+
+Academic project: we are students at ITS Academy ICT Piemonte, Turin, Italy.
+
+© 2026 Horizon Glitch Studio. All rights reserved, except for third-party assets, which keep their own licenses.
