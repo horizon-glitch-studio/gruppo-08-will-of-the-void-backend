@@ -197,7 +197,7 @@ class MainFlowIntegrationTest {
 		// Replay: a valid battle viewer document with the same final Energy
 		String replay = body(authed(get("/api/v1/battles/" + battleId + "/replay"), bob).andExpect(status().isOk()));
 		JsonSchema schema = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012)
-				.getSchema(Files.readString(Path.of("..", "docs", "battle-viewer.schema.json")));
+				.getSchema(Files.readString(Path.of("..", "docs", "battle-viewer", "battle-viewer.schema.json")));
 		assertThat(schema.validate(new ObjectMapper().readTree(replay))).isEmpty();
 		assertThat(JsonPath.<Integer>read(replay, "$.result.finalEnergyBySide.A")).isEqualTo(challengerEnergy);
 		assertThat(JsonPath.<Integer>read(replay, "$.result.finalEnergyBySide.B")).isEqualTo(opponentEnergy);

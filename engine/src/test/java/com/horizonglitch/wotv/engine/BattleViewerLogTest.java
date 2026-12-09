@@ -20,13 +20,13 @@ import com.networknt.schema.SpecVersion;
 import com.networknt.schema.ValidationMessage;
 
 /**
- * The log produced by the engine must follow docs/battle-viewer.schema.json: the events are stored as they are in
- * battle_log.turn_log and the shuffled decks in battle.decks_snapshot. The two example documents in docs/ are
- * replayed with their draw order and must come out identical.
+ * The log produced by the engine must follow docs/battle-viewer/battle-viewer.schema.json: the events are stored as
+ * they are in battle_log.turn_log and the shuffled decks in battle.decks_snapshot. The two example documents in
+ * docs/battle-viewer/ are replayed with their draw order and must come out identical.
  */
 class BattleViewerLogTest {
 
-	private static final Path DOCS = Path.of("..", "docs");
+	private static final Path DOCS = Path.of("..", "docs", "battle-viewer");
 
 	private final ObjectMapper mapper = new ObjectMapper();
 	private final MatchEngine engine = new MatchEngine();

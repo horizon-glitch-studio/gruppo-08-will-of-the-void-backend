@@ -1,6 +1,8 @@
-# Draft API Contract — Index
+# API Contract — Index
 
-Draft derived from the functional context and the PostgreSQL schema in `docs/database/schema.sql`. It does not describe routes currently implemented. Confirmed decisions are stated directly; open items are listed in the final sections.
+The backend API contract for Will of the Void. These documents describe the implemented REST endpoints and their request, response, validation, authentication and error conventions.
+
+The contract follows the functional requirements and the database structure documented in [`database-schema.md`](../database/database-schema.md) and exported in [`dump_database.sql`](../database/dump_database.sql). Route contracts, field behaviour and domain-specific error codes are kept in this directory and are updated whenever an implemented API behaviour changes.
 
 ## Common conventions
 

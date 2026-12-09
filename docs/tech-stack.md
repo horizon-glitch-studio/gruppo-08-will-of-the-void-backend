@@ -1,6 +1,6 @@
 # Will of the Void – Backend tech stack
 
-The backend is a Java 25 application built with Spring Boot 4.1.2 and PostgreSQL. Most of the stack is required by the project brief; the rest are libraries chosen for security, testing and API documentation.
+The backend is a Java 25 application built with Spring Boot 4.1.3 and PostgreSQL 17. Most of the stack is required by the project brief; the rest are libraries chosen for persistence, security, testing and API documentation.
 
 ## Language and core tools
 
@@ -9,9 +9,9 @@ Java, Spring Boot and GitHub are required by the brief. The other choices are th
 | Technology | Role | Why |
 | --- | --- | --- |
 | Java 25 | Server-side language | Required by the brief. |
-| Spring Boot 4.1.2 | Framework for the REST API and the business logic | Required by the brief. It configures the web server, database access and security automatically, so the team's time goes into the game rules rather than the infrastructure. |
+| Spring Boot 4.1.3 | Framework for the REST API and the business logic | Required by the brief. It configures the web server, database access and security automatically, so the team's time goes into the game rules rather than the infrastructure. |
 | Maven | Build and dependency management | The default tool of Spring Initializr. It lets the game engine live in a separate module, as the brief requires ("an isolated Java component"). |
-| Spring Data JPA + Hibernate 6 | Data access | Repositories generate the most common queries without hand-written SQL. Hibernate 6 maps PostgreSQL `jsonb` columns directly. |
+| Spring Data JPA + Hibernate | Data access | Repositories generate the most common queries without hand-written SQL. Hibernate maps PostgreSQL `jsonb` columns directly. |
 | Bean Validation (Jakarta Validation) | Input validation | Constraints are written as annotations on the DTOs (`@NotNull`, `@Size`, `@Min`), and Spring rejects invalid requests before they reach the business logic. |
 | Swagger (Springdoc OpenAPI) | API documentation | Required by the brief. The documentation is generated from the code, so it stays in sync with the API as it changes, and the frontend team can try the endpoints from the browser. |
 | JUnit 5 | Automated tests | Required by the brief for the game engine. It is built into Spring Boot and supports parameterised tests, useful to check all 12 faction relationships with a single test. |
@@ -30,9 +30,15 @@ Each dependency covers a requirement of the brief or a feature the team decided 
 | Spring Validation (Hibernate Validator) | Request validation and server-side constraints | The brief requires the portal to check deck constraints. Server-side validation is the only reliable kind, because client-side validation can be bypassed. |
 | JUnit 5 & AssertJ | Testing the game engine | The brief requires the engine to be isolated and covered by JUnit tests. AssertJ makes assertions read like sentences, which helps when checking long battle logs and edge cases. |
 | Lombok | Less boilerplate | Generates getters, setters, constructors and builders, so entities stay short and readable. The whole team must use it the same way, decided at the start. |
-| Springdoc OpenAPI (Swagger UI) | Interactive API documentation | The library that produces the Swagger documentation required by the brief, compatible with Spring Boot 4.1.2. |
+| Springdoc OpenAPI 3.2.0 (Swagger UI) | Interactive API documentation | The library that produces the Swagger documentation required by the brief and exposes both Swagger UI and an OpenAPI specification. |
+| Flyway | Versioned database migrations | Applies the initial schema and every later structural or reference-data change in a deterministic order. |
+| Spring OAuth2 Resource Server | JWT validation | Reads and validates Bearer access tokens while the application's JWT service handles issuance and refresh tokens. |
+| Docker Compose | Reproducible environments | Starts PostgreSQL, the API and the Maven test container with the same configuration on every developer machine and in CI. |
+| Testcontainers | Integration-test databases | Runs isolated PostgreSQL containers for API integration tests instead of depending on a developer's local database. |
+| Brevo HTTP API | Transactional email | Sends verification and password-reset emails; a logging email sender is used locally when mail credentials are not configured. |
+| JSON Schema Validator | Replay contract tests | Validates game replay responses against `docs/battle-viewer/battle-viewer.schema.json`. |
 
-The features the team decided on need one dependency that is not in this list yet: Flyway (versioned schema migrations and initial data). There is no WebSocket: challenges that cannot start at once become requests that wait up to 48 hours, and the frontend reads them through the REST API.
+There is no WebSocket: challenges that cannot start immediately become requests that wait up to 48 hours, and the frontend reads them through the REST API.
 
 ## Database and persistence
 

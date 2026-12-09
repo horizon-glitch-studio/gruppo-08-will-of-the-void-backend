@@ -332,7 +332,7 @@ public class BattleService {
 	}
 
 	/**
-	 * The Battle Viewer document of docs/battle-viewer.schema.json, for the two Summoners of the battle and only
+	 * The Battle Viewer document of docs/battle-viewer/battle-viewer.schema.json, for the two Summoners of the battle and only
 	 * while the replay is kept (MATCH-18).
 	 */
 	@Transactional(readOnly = true)

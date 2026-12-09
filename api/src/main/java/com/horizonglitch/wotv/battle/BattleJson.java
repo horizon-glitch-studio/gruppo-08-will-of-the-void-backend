@@ -15,7 +15,7 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * The JSON columns of a battle. {@code battle.decks_snapshot} holds the challenger's deck while the challenge is
- * pending and, once played, the rules and the two player snapshots of docs/battle-viewer.schema.json;
+ * pending and, once played, the rules and the two player snapshots of docs/battle-viewer/battle-viewer.schema.json;
  * {@code battle_log.turn_log} holds the events of the engine as they are. The replay document is rebuilt from the two.
  */
 @Component
@@ -79,7 +79,7 @@ public class BattleJson {
 	}
 
 	/**
-	 * The Battle Viewer document of docs/battle-viewer.schema.json. The display names are the current usernames,
+	 * The Battle Viewer document of docs/battle-viewer/battle-viewer.schema.json. The display names are the current usernames,
 	 * so a deleted account is shown anonymised in old replays too; avatar keys stay as captured when the match was played.
 	 */
 	public Map<String, Object> replay(Battle battle, String turnLog) {

@@ -45,7 +45,7 @@ The client does not send the seed, outcome, final energy, or trophy deltas: thes
 
 The result has `battleId`, `mode`, `outcome`, `endReason` (`ENERGY_THRESHOLD` or `DECK_EXHAUSTED`), `winThreshold`, `playedAt`, and `challenger` and `opponent` with `player` (`id`, `username`, `avatar` key or `null`), `energy` and `trophiesDelta`.
 
-Replays are available only to the two participants after the match ends and are kept for 90 days; the result stays in the history. Each player in the Battle Viewer document (`docs/battle-viewer.schema.json`) includes their `avatar` key, or `null` for the default avatar, captured when the match is played.
+Replays are available only to the two participants after the match ends and are kept for 90 days; the result stays in the history. Each player in the Battle Viewer document (`docs/battle-viewer/battle-viewer.schema.json`) includes their `avatar` key, or `null` for the default avatar, captured when the match is played.
 
 Specific errors: `BATTLE_NOT_FOUND` 404, `BATTLE_FORBIDDEN` 403, `BATTLE_NOT_PENDING` 409 (with `details.status`), `BATTLE_EXPIRED` 409, `BATTLE_NOT_PLAYED` 409, `BATTLE_ALREADY_PENDING` 409, `CHALLENGE_INBOX_FULL` 409 (with `details.limit`, at most 10 unexpired received Friend and Quick challenges combined), `NOT_FRIENDS` 409, `REMATCH_NOT_ALLOWED` 409, `REPLAY_EXPIRED` 410, `OPPONENT_NOT_IN_LIST` 409, `OPPONENT_ALREADY_ATTACKED` 409, `ATTACK_LIMIT_REACHED` 409 (with `details.limit`), `OPPONENT_SHIELDED` 409, `OPPONENT_NOT_AVAILABLE` 409, `DEFENSE_DECK_REQUIRED` 409, `MATCHMAKING_COOLDOWN` 429 (with `details.refreshAvailableAt`), `DECK_INVALID` 422, `DECK_NOT_FOUND` 404, `PLAYER_NOT_FOUND` 404.
 
